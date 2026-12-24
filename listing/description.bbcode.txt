@@ -1,50 +1,67 @@
-[size=6][b]Environment[/b][/size]
-[size=4]Day and night, and weather you can steer.[/size]
+[size=6][b]MT2 Environment[/b][/size]
+In your world it is always the same hour of the same day. This mod brings sunsets, lit windows and thunderstorms that send your subscribers running.
 
 🛟 [b]Need help or found a bug?[/b] Get support at [url=https://support.doodesch.de/environment]support.doodesch.de/environment[/url].
 
-In your world it is always the same hour of the same day. With [b]Environment[/b], the sun sets, windows light up, and a thunderstorm sends your subscribers running.
+[url=https://mods.doodesch.de][img]https://mods.doodesch.de/img/badge.png[/img][/url]
 
-[size=5][b]What you get[/b][/size]
+[size=5][b]What it does[/b][/size]
 [list]
-[*][b]Day and night.[/b] The sun moves across the sky. At night the moon takes over, and lamps and windows shine.[/*]
-[*][b]Seven kinds of weather.[/b] Clear, cloudy, rain, thunderstorm, snow, fog and wind change by themselves. You set how often each one comes.[/*]
-[*][b]Wet ground.[/b] Rain makes everything dark and shiny. Puddles grow and dry up again. Snow stays for a while.[/*]
-[*][b]Real clouds.[/b] They have depth and soft edges, turn red at sunset, and light up when lightning strikes.[/*]
-[*][b]Your own clouds.[/b] Put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.[/*]
-[*][b]A clear view while you build.[/b] The clouds hang high in the air. Up close you see their shadows, the darker light and the rain. Zoom far out, and the clouds come into view.[/*]
+[*][b]Day and night:[/b] the sun moves across the sky. At night the moon takes over, and lamps and windows shine.
+[*][b]Seven kinds of weather:[/b] clear, cloudy, rain, thunderstorm, snow, fog and wind change by themselves.
+[*][b]Wet ground:[/b] rain makes everything dark and shiny. Puddles grow and dry up again, and snow stays for a while.
+[*][b]Clouds:[/b] they hang high in the air, turn red at sunset and light up when lightning strikes.
+[*][b]Your own clouds:[/b] put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.
 [/list]
+While you build, the clouds stay out of your way. You see their shadows, the darker light and the rain. Zoom far out, and the clouds come into view.
 
-[size=5][b]How subscribers react[/b][/size]
+[size=4][b]How subscribers react[/b][/size]
 [list]
-[*][b]Rain and thunderstorms:[/b] they walk faster, enjoy the scenery less and want company sooner.[/*]
-[*][b]Snow:[/b] they walk slower, but enjoy the scenery more.[/*]
-[*][b]Night:[/b] they want company sooner.[/*]
-[*][b]Sunny spot:[/b] they enjoy the scenery much more. Good for a dull corner of your world.[/*]
+[*][b]Rain and thunderstorms:[/b] they walk faster, enjoy the scenery less and want company sooner.
+[*][b]Snow:[/b] they walk slower, but enjoy the scenery more.
+[*][b]Night:[/b] they want company sooner.
+[*][b]Sunny spot:[/b] they enjoy the scenery much more. Good for a dull corner of your world.
 [/list]
 Subscribers in buildings do not notice the weather.
 
-[size=5][b]Install[/b][/size]
-Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64) and [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.8.0 or later.
-
-[list=1]
-[*]Install MT2 Mod Framework.[/*]
-[*]Install the Environment ZIP with the [url=https://www.nexusmods.com/site/mods/2465]Vortex extension[/url]. By hand: put the folder [font=Courier New]doodesch.environment[/font] into [font=Courier New]mods[/font] in your Framework profile.[/*]
-[*]Start the game and load a world.[/*]
+[size=5][b]Requirements[/b][/size]
+[list]
+[*]MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64)
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.8.0 or newer
+[*]A graphics driver with OpenGL 4.2
 [/list]
 
-[size=5][b]Choose time and weather[/b][/size]
-Open [b]Day and Weather[/b] from the list of mod windows. Jump to an hour or stop the time, choose a kind of weather, or make a cloud above the middle of your view.
+[size=5][b]Installation[/b][/size]
+[list=1]
+[*]Close the game. Install the [url=https://www.nexusmods.com/site/mods/2465]MMORPG Tycoon 2 Vortex Extension[/url] and the Framework Runtime.
+[*]Install Environment through Vortex, enable it and deploy.
+[*]Start the game through Steam and load a world.
+[/list]
+By hand: extract the folder [font=Courier New]doodesch.environment[/font] into [font=Courier New]mods[/font] in your Framework profile.
+
+[size=5][b]How to use[/b][/size]
+Day, night and weather run on their own. To steer them, open [b]Day and Weather[/b] from the list of mod windows:
+[list]
+[*][b]Time of day:[/b] jump to morning, noon, sunset or midnight, or stop the time.
+[*][b]Weather:[/b] choose one kind, or let it change by itself.
+[*][b]Make a cloud:[/b] it appears high above the middle of your view and drifts with the wind for 90 seconds.
+[/list]
+In the Mods window you set the length of the day, the share of the night, how often each kind of weather comes and every effect.
 
 [size=5][b]Good to know[/b][/size]
 [list]
-[*]Length of the day, share of the night, brightness at night and every effect can be changed in the Mods window.[/*]
-[*]Light and sky start from what you have set for each region. The mod never changes those settings.[/*]
-[*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.[/*]
-[*]To remove it, close the game and delete the folder. Your world still loads.[/*]
+[*]Light and sky start from what you have set for each region. The mod never changes those settings.
+[*]Your chosen time and weather are saved with each world. Keep a copy of a save you care about.
+[*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.
+[*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/38]MT2 Waves[/url]:[/b] the waves run with the wind.
+[*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/36]MT2 Radiance[/url]:[/b] water reflects the sky of the hour.
+[*]The high clouds are brand new in 0.2.1. Tell me if something looks off.
 [/list]
 
-[size=5][b]Links[/b][/size]
-[url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Environment]Source code[/url] - [url=https://mods.doodesch.de]Discord[/url]
+[size=5][b]Uninstall[/b][/size]
+Close the game, remove the mod in Vortex and deploy. Your world still loads.
+
+[size=5][b]Credits[/b][/size]
+By DooDesch. MMORPG Tycoon 2 is by VectorStorm. This is an independent community project. [url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Environment]Source and changelog[/url]
 
 [size=2][color=#888888]Thanks to everyone who endorses, reports bugs or shares ideas. Tips toward server costs: [url=https://ko-fi.com/doodesch]ko-fi.com/doodesch[/url][/color][/size]
