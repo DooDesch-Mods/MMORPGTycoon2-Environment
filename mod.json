@@ -2,7 +2,7 @@
   "id": "doodesch.environment",
   "name": "Environment",
   "description": "Day and night, weather you can steer, wet ground and lit windows. Visitors react to all of it.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api_version": "1.6.0",
   "type": "native",
   "entry": "MT2Environment.dll",

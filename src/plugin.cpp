@@ -1021,6 +1021,7 @@ void close_world() {
     lit_environment = nullptr;
     tool_held = false;
     end_clouds(true);
+    share_clouds(false);
     if (!graphics::uninstall_clouds()) log("warn", "Another mod uses glClear or glUseProgram. This mod stays in front of it");
     visitor_cursor = 0;
     counted = counting = {};
@@ -1044,7 +1045,13 @@ void MT2FW_CALL on_world_ready(void*, const char*, size_t) {
         } catch (const std::exception& error) {
             log("error", std::string("No clouds to make: ") + error.what());
         }
-        if (buttons_ready) request("tools.update", {{"id", "clouds"}, {"enabled", effects_ready}});
+        if (buttons_ready) {
+            try {
+                request("tools.update", {{"id", "clouds"}, {"changes", {{"enabled", effects_ready}}}});
+            } catch (const std::exception& error) {
+                log("error", std::string("The button for clouds keeps its state: ") + error.what());
+            }
+        }
         try {
             graphics::install_clouds();
         } catch (const std::exception& error) {

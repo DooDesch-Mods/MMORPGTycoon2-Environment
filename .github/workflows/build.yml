@@ -2,6 +2,7 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,6 +10,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2022
+    permissions:
+      contents: write # Create the draft of a release.
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,3 +36,13 @@ jobs:
           name: MT2Environment-windows-x64-${{ github.sha }}
           path: mod/dist/*.zip
           if-no-files-found: error
+      # A person publishes the draft. Only then does the announcement start.
+      - name: Draft the GitHub release
+        if: github.ref_type == 'tag'
+        working-directory: mod
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "dist/MT2Environment-$version-windows-x64.zip" --verify-tag --draft --prerelease --title "Environment $version" --notes "See CHANGELOG.md."
