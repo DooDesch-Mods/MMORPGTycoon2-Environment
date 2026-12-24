@@ -317,7 +317,7 @@ void remove_cloud(int id) {
         }
     log("info", "Cloud " + std::to_string(id) + " is already gone");
 }
-constexpr struct { const char* id; const char* name; Kind kind; } tool_choices[]{{"rain", "Rain cloud", Kind::Rain}, {"storm", "Thundercloud", Kind::Storm}, {"snow", "Snow cloud", Kind::Snow}, {"sun", "Sunny spot", Kind::Clear}};
+constexpr struct { const char* id; const char* name; Kind kind; } tool_choices[]{{"rain", "Rain", Kind::Rain}, {"storm", "Thunder", Kind::Storm}, {"snow", "Snow", Kind::Snow}, {"sun", "Sun", Kind::Clear}};
 // The two buttons in the build bar of the game. The Framework puts the tool into the hand of the player and tells about clicks.
 void add_buttons() {
     try {
