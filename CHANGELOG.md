@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2
+
+### Changed
+
+- Evenings and nights are brighter, and a rainy night stays readable.
+- Puddles mirror the sky, are larger and have a wet rim.
+- Rain is visible from above.
+
+### Fixed
+
+- The window "Day and Weather" opens.
+
 ## 0.1.1
 
 ### Fixed

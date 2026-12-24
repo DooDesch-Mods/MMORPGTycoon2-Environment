@@ -102,7 +102,7 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	if (snow > 0.01)
 	{
 		float patches = mt2env_noise(worldPosition.xz * 0.9) * 0.6 + mt2env_noise(worldPosition.xz * 0.17) * 0.4;
-		white = smoothstep(1.0 - snow, 1.35 - snow, patches * 0.55 + 0.45) * smoothstep(0.35, 0.75, up) * min(snow * 1.6, 0.94);
+		white = smoothstep(1.0 - snow, 1.35 - snow, patches * 0.55 + 0.45) * smoothstep(0.35, 0.75, up) * min(snow * 1.6, 0.90);
 	}
 #endif
 	wet *= 1.0 - white;
@@ -110,9 +110,10 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	if (pools > 0.01 && up > 0.95)
 	{
 		float away = length(cameraToFragment);
-		float level = mt2env_noise(worldPosition.xz * 0.21) * 0.65 + mt2env_noise(worldPosition.xz * 0.74 + 5.3) * 0.35;
-		float edge = mix(0.86, 0.56, pools);
-		mt2env_water = smoothstep(edge, edge + 0.07, level) * smoothstep(0.955, 0.985, up) * (1.0 - smoothstep(250.0, 700.0, away)) * (1.0 - white);
+		float level = mt2env_noise(worldPosition.xz * 0.13) * 0.72 + mt2env_noise(worldPosition.xz * 0.47 + 5.3) * 0.28;
+		float edge = mix(0.86, 0.60, pools), flat_ground = smoothstep(0.955, 0.985, up) * (1.0 - smoothstep(250.0, 700.0, away)) * (1.0 - white);
+		mt2env_water = smoothstep(edge, edge + 0.05, level) * flat_ground;
+		wet = max(wet, smoothstep(edge - 0.14, edge, level) * flat_ground);
 		if (mt2env_water > 0.0)
 		{
 			vec2 ripple = vec2(0.0);
@@ -125,8 +126,8 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 #endif
 	mt2env_wet = clamp(max(wet * mix(0.55, 1.0, max(up, 0.0)), mt2env_water), 0.0, 1.0);
 	color *= mix(vec3(1.0), vec3(0.60, 0.62, 0.66), mt2env_wet);
-	specular = mix(specular, max(specular, 0.16), mt2env_wet);
-	specRoughness = mix(specRoughness, mix(0.42, 0.16, mt2env_water), mt2env_wet);
+	specular = mix(specular, max(specular, mix(0.07, 0.16, mt2env_water)), mt2env_wet);
+	specRoughness = mix(specRoughness, mix(0.50, 0.10, mt2env_water), mt2env_wet);
 	color = mix(color, vec3(0.70, 0.77, 0.88), white);
 	roughness = mix(roughness, 0.9, white);
 #endif
@@ -136,16 +137,17 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 void mt2env_mirror(inout vec3 result, vec3 V, float fogAmt)
 {
 	if (mt2env_wet < 0.01) return;
-	float amount = mt2env_wet * 0.30;
+	// Seen from above, real water shows little of the sky. Puddles show more, so that they read as water.
+	float amount = mt2env_wet * 0.30, least = 0.05;
 #ifdef RADIANCE_FRAME
 	if (radiance.reflections.x <= 0.0)
 #endif
-		amount = max(amount, mt2env_water);
+		amount = max(amount, mt2env_water), least = mix(0.05, 0.34, mt2env_water);
 	vec3 R = reflect(-V, mt2env_normal);
 	float up = dot(R, worldToView[1].xyz), side = clamp(1.0 - dot(mt2env_normal, V), 0.0, 1.0);
 	float side2 = side * side;
-	vec3 sky = mix(mt2env.skyHorizon.rgb, mt2env.skyTop.rgb, sqrt(clamp(up, 0.0, 1.0)));
-	result = mix(result, sky, clamp((0.05 + 0.95 * side2 * side2 * side) * amount * smoothstep(-0.05, 0.15, up), 0.0, 1.0) * (1.0 - fogAmt));
+	vec3 sky = mix(mt2env.skyHorizon.rgb, mt2env.skyTop.rgb, 0.6 * sqrt(clamp(up, 0.0, 1.0)));
+	result = mix(result, sky, clamp((least + (1.0 - least) * side2 * side2 * side) * amount * smoothstep(-0.05, 0.15, up), 0.0, 1.0) * (1.0 - fogAmt));
 }
 #endif
 )glsl";

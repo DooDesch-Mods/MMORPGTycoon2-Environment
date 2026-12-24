@@ -85,19 +85,21 @@ struct Light {
 inline Light light_at(float hour, const Weather& weather, float brightness) {
     Light l;
     l.height = std::sin((hour - 6) / 12 * std::numbers::pi_v<float>);
-    l.daylight = smooth(-0.15f, 0.25f, l.height);
+    l.daylight = smooth(-0.30f, 0.12f, l.height);
     l.night = 1 - l.daylight;
     const Color warm = mix({1.30f, 0.55f, 0.24f}, {1, 1, 1}, smooth(0.04f, 0.50f, l.height));
-    const Color moon = Color{0.075f, 0.105f, 0.190f} * brightness;
-    l.sun = warm * smooth(0.f, 0.28f, l.height) + moon * smooth(0.02f, 0.28f, -l.height);
+    const Color moon = Color{0.13f, 0.18f, 0.34f} * brightness;
+    l.sun = warm * smooth(0.f, 0.12f, l.height) + moon * smooth(0.f, 0.15f, -l.height);
     const float dusk = smooth(-0.22f, 0.02f, l.height) * (1 - smooth(0.05f, 0.45f, l.height));
-    l.ambient = mix(Color{0.115f, 0.160f, 0.310f} * brightness, {1, 1, 1}, l.daylight);
-    l.ambient = l.ambient * mix({1, 1, 1}, {1.10f, 0.86f, 0.90f}, dusk);
+    l.ambient = mix(Color{0.18f, 0.24f, 0.44f} * brightness, {1, 1, 1}, l.daylight);
+    // While the sun touches the horizon, neither sun nor moon shines. The sky lights the world alone.
+    l.ambient = l.ambient * mix({1, 1, 1}, {2.70f, 2.00f, 2.20f}, dusk);
     l.top = mix({0.10f, 0.13f, 0.25f}, {1, 1, 1}, l.daylight);
     l.horizon = mix({0.15f, 0.19f, 0.32f}, {1, 1, 1}, l.daylight);
     l.glow = Color{0.42f, 0.17f, 0.04f} * dusk * (1 - 0.8f * weather.cover);
     // Clouds take sunlight and give some of it back from all sides.
-    const float dim = weather.cover * weather.density;
+    // At night they take less, so that the ground stays visible.
+    const float dim = weather.cover * weather.density * (0.45f + 0.55f * l.daylight);
     l.sun = l.sun * (1 - 0.72f * dim * (0.45f + 0.55f * std::max({weather.rain, weather.snow, weather.fog})));
     l.ambient = l.ambient * mix({1, 1, 1}, {0.84f, 0.89f, 0.97f}, dim) * (1 - 0.18f * weather.storm);
     const Color grey = mix({1, 1, 1}, {0.74f, 0.78f, 0.83f}, dim);

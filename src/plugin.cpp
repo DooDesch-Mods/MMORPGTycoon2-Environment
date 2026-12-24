@@ -71,7 +71,7 @@ Light light;
 Ground ground;
 std::vector<LiveCloud> clouds;
 std::vector<std::pair<void*, void*>> old_effects;
-game::EffectFile rain_file, storm_file, snow_file, sun_file, bolt_file;
+game::EffectFile rain_file, falling_file, storm_file, snow_file, sun_file, bolt_file;
 Color drawn_sun{1, 1, 1}, drawn_ambient{1, 1, 1};
 float camera_ground = 0;
 void* lit_environment = nullptr;  // the manager whose sky this mod has changed
@@ -236,7 +236,7 @@ void load_effects() {
     if (!game_files<int (*)(const char*, const char*, int)>("PHYSFS_mount")(reinterpret_cast<const char*>(folder.c_str()), nullptr, 1))
         throw std::runtime_error("The game did not open the effects of this mod");
     const auto exists = game_files<int (*)(const char*)>("PHYSFS_exists");
-    for (const auto& [name, file] : {std::pair{"effect/environment_raincloud.vrt", &rain_file}, std::pair{"effect/environment_thundercloud.vrt", &storm_file},
+    for (const auto& [name, file] : {std::pair{"effect/environment_raincloud.vrt", &rain_file}, std::pair{"effect/environment_rain.vrt", &falling_file}, std::pair{"effect/environment_thundercloud.vrt", &storm_file},
                                      std::pair{"effect/environment_snowcloud.vrt", &snow_file}, std::pair{"effect/environment_sunspot.vrt", &sun_file},
                                      std::pair{"effect/environment_bolt.vrt", &bolt_file}}) {
         if (!exists(name)) throw std::runtime_error(std::string("Missing file ") + name);
@@ -278,7 +278,30 @@ void add_cloud(Kind what, float x, float z, float radius, float seconds) {
     clouds.push_back(next);
     log("info", std::string(what == Kind::Clear ? "Sunny spot" : kind_names[size_t(what)]) + " over " + std::to_string(int(x)) + ", " + std::to_string(int(z)));
 }
+// The game's own rain falls close to the camera and is hard to see from above. This one falls around the place in view.
+std::pair<void*, void*> falling;
+void end_rain() {
+    if (!falling.second) return;
+    stop(falling.second);
+    old_effects.push_back(falling);
+    falling = {};
+}
+void update_rain(void* shard, const View& view) {
+    const float away = std::hypot(view.position.x - view.target.x, view.position.y - view.target.y, view.position.z - view.target.z);
+    const float strength = weather.rain * smooth(25, 60, away) * (1 - smooth(350, 600, away));
+    if (!shard || strength < 0.03f || weather.snow > weather.rain) return end_rain();
+    game::Vec3 where{view.target.x, 0, view.target.z};
+    where.y = ground_height(where);
+    if (!falling.second) falling = spawn(falling_file, shard, where);
+    if (!falling.second) return;
+    game::at<game::Vec3>(falling.second, game::effect_position) = where;
+    auto* const tint = &game::at<float>(falling.second, game::effect_color);
+    tint[0] = tint[1] = tint[2] = mix(1, 0.50f, light.night);
+    tint[3] = strength;
+}
 void end_clouds(bool world_gone) {
+    if (world_gone) falling = {};
+    else end_rain();
     for (auto& row : clouds) {
         if (row.effect && !world_gone) {
             stop(row.effect);
@@ -322,6 +345,7 @@ void update_clouds(void* shard, const View& view, float seconds) {
             if (settings.flashes && std::hypot(view.target.x - c.x, view.target.z - c.z) < 250) flash_age = 0;
         }
     }
+    update_rain(shard, view);
     std::erase_if(clouds, [](const LiveCloud& row) { return row.cloud.age >= row.cloud.life && row.wet <= 0 && !row.effect; });
     std::erase_if(old_effects, [](const auto& row) {
         if (!game::call<bool>(game::effect_done, row.second)) return false;
@@ -692,9 +716,10 @@ void MT2FW_CALL on_update(void*, const char*, size_t) {
 
 Json label(const std::string& value, const char* tone = "") { return {{"type", "text"}, {"text", value}, {"tone", tone}}; }
 Json button(const std::string& id, const std::string& value, bool primary = false, bool disabled = false) {
-    return {{"type", "button"}, {"id", id}, {"text", value}, {"width", 190}, {"primary", primary}, {"disabled", disabled}};
+    return {{"type", "button"}, {"id", id}, {"text", value}, {"width", 185}, {"primary", primary}, {"disabled", disabled}};
 }
-Json row_of(Json children) { return {{"type", "columns"}, {"children", std::move(children)}}; }
+// A list, because braces around one value of the Json type copy that value.
+Json row_of(std::vector<Json> children) { return {{"type", "columns"}, {"children", Json(std::move(children))}}; }
 std::string clock_text(float at) {
     char text[8];
     const int minutes = int(at * 60);
@@ -706,7 +731,7 @@ Json window_content() {
     c.push_back(label("Time of day", "heading"));
     if (settings.day_night) {
         c.push_back(label(clock_text(hour) + (choice.hold ? ", stopped" : ""), "success"));
-        c.push_back(row_of({button("hour:7", "Morning"), button("hour:12", "Noon"), button("hour:18.4", "Sunset"), button("hour:0", "Midnight")}));
+        c.push_back(row_of({button("hour:7", "Morning"), button("hour:12", "Noon"), button("hour:17.4", "Sunset"), button("hour:0", "Midnight")}));
         c.push_back(row_of({button("time", choice.hold ? "Let time go on" : "Stop time here")}));
     } else {
         c.push_back(label("Day and night are off in the settings of this mod.", "muted"));
@@ -717,10 +742,10 @@ Json window_content() {
         std::string now = kind_names[size_t(kind)];
         if (choice.kind) now += choice.until > 0 ? ", chosen for " + std::to_string(std::max(1, int(std::ceil((choice.until - world_time) / 60)))) + " more minutes" : ", chosen by you";
         c.push_back(label(now, "success"));
-        Json row = Json::array({button("weather:-1", "Changing", !choice.kind)});
+        std::vector<Json> row{button("weather:-1", "Changing", !choice.kind)};
         for (size_t i = 0; i < kinds; ++i) {
             row.push_back(button("weather:" + std::to_string(i), kind_names[i], choice.kind == Kind(i)));
-            if (row.size() == 4) c.push_back(row_of(std::exchange(row, Json::array())));
+            if (row.size() == 4) c.push_back(row_of(std::exchange(row, {})));
         }
         if (!row.empty()) c.push_back(row_of(std::move(row)));
     } else {
