@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Configure
-        run: cmake -S mod -B mod/build -A x64 -DMT2FW_SOURCE="${{ github.workspace }}/framework"
+        run: cmake -S mod -B mod/build -A x64 -DMT2FW_SOURCE="${{ github.workspace }}/framework" -DENVIRONMENT_LAB=ON
       - name: Build
         run: cmake --build mod/build --config Release --parallel
       - name: Package

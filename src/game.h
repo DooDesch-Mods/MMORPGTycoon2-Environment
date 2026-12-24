@@ -149,6 +149,17 @@ private:
     Update original_ = nullptr, detour_ = nullptr;
 };
 
+// The sounds of the game that fit to things that the player builds.
+enum class Sound : int { Remove = 31, Place = 32 };
+constexpr uintptr_t play_sound = 0x5149b0, sounds = 0x13eb450, sounds_vtable = 0x1709140;
+constexpr size_t sound_count = 0x18;
+inline bool play(Sound which) {
+    void* const manager = *reinterpret_cast<void**>(image + sounds);
+    if (!manager || at<uintptr_t>(manager, 0) != image + sounds_vtable || at<int32_t>(manager, sound_count) != 107) return false;
+    call<void>(play_sound, manager, int(which));
+    return true;
+}
+
 // The world outside of dungeons and buildings that are open in the view, or null.
 inline void* open_shard() {
     void* const manager = single(shards);

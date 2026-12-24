@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- Clouds have their own button in the build bar of the game. Choose a kind, and a circle on the ground follows your mouse. Every click makes a cloud, until you put the tool away like any other tool of the game.
+- A second button opens the window for time and weather.
+- The demolition tool of the game takes away a single cloud. The circle of the cloud below your mouse turns red.
+- While you place or demolish, circles on the ground show where all your clouds are.
+- Placing and removing a cloud plays the sounds of the game.
+
+### Changed
+
+- The window for time and weather looks like the windows of the game.
+- Clouds you remove fade away instead of vanishing at once.
+- When you make a ninth cloud, the oldest one fades away.
+
 ## 0.2.1
 
 ### Changed

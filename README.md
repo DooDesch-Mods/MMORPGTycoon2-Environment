@@ -32,11 +32,12 @@ Subscribers in buildings do not notice the weather. Your own clouds count only f
 
 ## Choose time and weather
 
-Open **Day and Weather** from the list of mod windows.
+Both buttons are in the build bar of the game: **Day and Weather** opens a window, **Clouds** is a tool like the others there. The window is also in the list of mod windows.
 
 - **Time of day:** jump to morning, noon, sunset or midnight, or stop the time.
 - **Weather:** choose one kind, or let it change by itself.
-- **Make a cloud:** it appears high above the middle of your view and drifts with the wind for 90 seconds.
+- **Make a cloud:** take the **Clouds** tool, choose a kind and click the ground. A circle shows where it will be. Every click makes one cloud, which drifts with the wind for 90 seconds. Up to eight stay at a time.
+- **Remove a cloud:** click its circle with the demolition tool of the game, or press **Remove all** in the window.
 
 Your choice is saved with the world.
 

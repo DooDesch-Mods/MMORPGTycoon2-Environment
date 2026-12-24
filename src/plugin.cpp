@@ -5,6 +5,7 @@
 #include "game.h"
 #include "graphics.h"
 #include "sky.h"
+#include "mouse.h"
 #include "mt2environment.h"
 #include <mt2fw/plugin.h>
 #include <nlohmann/json.hpp>
@@ -20,6 +21,7 @@ namespace environment {
 namespace {
 using Json = nlohmann::json;
 constexpr const char* mod_id = "doodesch.environment";
+constexpr float cloud_radius = 45, cloud_seconds = 90;
 constexpr float sky_day[2][3] = {{0.20f, 0.48f, 1.05f}, {1.05f, 1.15f, 1.25f}};
 
 struct Settings {
@@ -42,6 +44,7 @@ struct Choice {
 
 struct LiveCloud {
     Cloud cloud;
+    int id = 0;
     void* manager = nullptr;
     void* effect = nullptr;
     float wet = 0;       // stays behind on the ground
@@ -50,13 +53,14 @@ struct LiveCloud {
     uint64_t gone = 0;   // time at which the effect was told to stop
 };
 struct Command {
-    enum class What { Weather, Hour, Cloud } what;
+    enum class What { Weather, Hour, Cloud, Remove } what;
     int kind = 0;
     float a = 0, b = 0, c = 0, d = 0;
+    bool by_hand = false;
 };
 
 const MT2FW_Host* host = nullptr;
-uint64_t tokens[5]{};
+uint64_t tokens[6]{};
 game::Swap environment_swap, particles_swap;
 bool hooked = false, world_open = false, window_open = false, blocked = false, effects_ready = false;
 Settings settings;
@@ -88,13 +92,16 @@ struct Count {
 bool visitors_changed = false;
 uint64_t next_check = 0;
 
+// The tool in the build bar.
+bool buttons_ready = false, tool_held = false;
+Kind tool_kind = Kind::Rain;
+
 // Shared with other threads.
 std::mutex shared_gate;
 MT2EnvironmentState shared_state{};
 Block shared_block;
 std::vector<Command> commands;
 std::atomic<bool> shared_world{false};
-std::atomic<uint64_t> particle_errors{0};
 
 Json request(const char* operation, const Json& arguments) {
     // Without a buffer, the framework names the size it wants and runs nothing.
@@ -279,14 +286,126 @@ float chance() {
 }
 void add_cloud(Kind what, float x, float z, float radius, float seconds) {
     if (what != Kind::Rain && what != Kind::Storm && what != Kind::Snow) what = Kind::Clear;
-    if (live_clouds.size() >= size_t(max_spots)) live_clouds.front().cloud.age = std::max(live_clouds.front().cloud.age, live_clouds.front().cloud.life);
+    // A new cloud takes the place of the oldest one.
+    size_t staying = 0;
+    for (const auto& row : live_clouds) staying += !row.cloud.leaving();
+    if (staying >= size_t(max_spots))
+        for (auto& row : live_clouds)
+            if (!row.cloud.leaving()) { row.cloud.end(); break; }
+    static int number = 0;
     LiveCloud next;
+    next.id = ++number;
     next.cloud = {what, x, z, std::clamp(radius, 15.f, 120.f), 0, std::clamp(seconds, 5.f, 600.f)};
     next.next_bolt = 3;
     next.seed = chance() * 6.283f;
     live_clouds.push_back(next);
     log("info", std::string(what == Kind::Clear ? "Sunny spot" : kind_names[size_t(what)]) + " over " + std::to_string(int(x)) + ", " + std::to_string(int(z)));
 }
+// ---- Placing and removing clouds with the mouse
+
+int32_t ask(Command command) {
+    if (!shared_world) return 0;
+    const std::lock_guard lock(shared_gate);
+    if (commands.size() >= 256) return 0;
+    commands.push_back(command);
+    return 1;
+}
+void sound(game::Sound which) {
+    static bool told = false;
+    if (!game::play(which) && !std::exchange(told, true)) log("warn", "The game's sounds are not where this mod expects them");
+}
+void remove_cloud(int id) {
+    for (auto& row : live_clouds)
+        if (row.id == id && !row.cloud.leaving()) {
+            row.cloud.end();
+            sound(game::Sound::Remove);
+            return log("info", "Cloud " + std::to_string(id) + " removed");
+        }
+    log("info", "Cloud " + std::to_string(id) + " is already gone");
+}
+constexpr struct { const char* id; const char* name; Kind kind; } tool_choices[]{{"rain", "Rain cloud", Kind::Rain}, {"storm", "Thundercloud", Kind::Storm}, {"snow", "Snow cloud", Kind::Snow}, {"sun", "Sunny spot", Kind::Clear}};
+// The two buttons in the build bar of the game. The Framework puts the tool into the hand of the player and tells about clicks.
+void add_buttons() {
+    try {
+        Json choices = Json::array();
+        for (const auto& row : tool_choices) choices.push_back({{"id", row.id}, {"name", row.name}, {"icon", std::string("assets/") + row.id + ".png"}});
+        request("tools.add", {{"id", "clouds"}, {"name", "Clouds"}, {"description", "Makes a cloud above the place you click. It drifts with the wind for 90 seconds, and subscribers below it react."},
+                              {"icon", "assets/clouds.png"}, {"tab", "Terrain"}, {"radius", 0}, {"choices", choices}});
+        request("tools.add", {{"id", "window"}, {"type", "button"}, {"name", "Day and Weather"}, {"description", "Choose the time of day and the weather."}, {"icon", "assets/weather.png"}, {"tab", "Terrain"}});
+        buttons_ready = true;
+    } catch (const std::exception& error) {
+        log("error", std::string("No buttons in the build bar: ") + error.what());
+    }
+}
+void MT2FW_CALL on_tool(void*, const char* data, size_t length) {
+    try {
+        const auto event = Json::parse(data, data + length);
+        const auto action = event.at("action").get<std::string>();
+        if (event.at("tool") == "window") {
+            if (action == "click") window_open = !window_open;
+            return;
+        }
+        if (event.contains("choice") && event["choice"].is_string())
+            for (const auto& row : tool_choices)
+                if (event["choice"] == row.id) tool_kind = row.kind;
+        if (action == "selected") tool_held = true;
+        else if (action == "put_away") tool_held = false;
+        else if (action == "click" && game::open_shard()) ask({Command::What::Cloud, int(tool_kind), event.at("x").get<float>(), event.at("z").get<float>(), cloud_radius, cloud_seconds, true});
+        else if (action == "remove") ask({Command::What::Remove, std::stoi(event.at("thing").get<std::string>())});
+    } catch (const std::exception& error) {
+        failure(std::string("Build bar: ") + error.what());
+    }
+}
+// Tells the demolition tool where the clouds are. They drift, so it needs their places anew while it is in hand.
+void share_clouds(bool demolishing) {
+    static uint64_t next = 0;
+    static std::pair<size_t, int> told;
+    if (!buttons_ready) return;
+    Json things = Json::array();
+    for (const auto& row : live_clouds)
+        if (!row.cloud.leaving()) things.push_back({{"id", std::to_string(row.id)}, {"x", row.cloud.x}, {"z", row.cloud.z}, {"radius", row.cloud.radius}});
+    const auto now = GetTickCount64();
+    const std::pair count{things.size(), live_clouds.empty() ? 0 : live_clouds.back().id};
+    if (count == told && (!demolishing || now < next || things.empty())) return;
+    next = now + 100;
+    told = count;
+    try {
+        request("tools.things", {{"id", "clouds"}, {"things", things}});
+    } catch (const std::exception& error) {
+        buttons_ready = false;
+        log("error", std::string("The demolition tool does not see the clouds: ") + error.what());
+    }
+}
+Color tone_of(Kind which) {
+    switch (which) {
+    case Kind::Storm: return {0.72f, 0.50f, 1.00f};
+    case Kind::Snow: return {0.92f, 0.97f, 1.00f};
+    case Kind::Clear: return {1.00f, 0.84f, 0.30f};
+    default: return {0.30f, 0.72f, 1.00f};
+    }
+}
+// While a tool for clouds is in hand, circles on the ground show where they work. The clouds themselves hang too high to see.
+rings::Set circles() {
+    rings::Set set;
+    const bool here = game::open_shard() != nullptr, placing = here && tool_held, demolishing = here && !placing && mouse::demolishing();
+    share_clouds(demolishing);
+    if (!placing && !demolishing) return set;
+    set.seconds = float(std::fmod(animation, 100000.0));
+    const auto aim = mouse::aim();
+    const LiveCloud* marked = nullptr;
+    float nearest = 1;
+    if (demolishing && aim)
+        for (const auto& row : live_clouds)
+            if (const float part = std::hypot(aim->x - row.cloud.x, aim->z - row.cloud.z) / row.cloud.radius; !row.cloud.leaving() && part < nearest) { nearest = part; marked = &row; }
+    for (const auto& row : live_clouds) {
+        if (row.cloud.leaving()) continue;
+        const bool red = &row == marked;
+        set.add({row.cloud.x, row.cloud.z, row.cloud.radius, red ? Color{1.00f, 0.25f, 0.18f} : tone_of(row.cloud.kind), red ? 1.f : 0.45f, red ? 0.4f : 0.f, 0});
+    }
+    if (placing && aim) set.add({aim->x, aim->z, cloud_radius, tone_of(tool_kind), 1, 0.35f, 1});
+    return set;
+}
+
 // The game's own rain falls close to the camera and is hard to see from above. This one falls around the place in view.
 std::pair<void*, void*> falling;
 void end_rain() {
@@ -598,7 +717,11 @@ void take_commands() {
     for (const auto& c : taken) {
         if (c.what == Command::What::Weather) set_weather(c.kind < 0 ? std::nullopt : std::optional(Kind(c.kind)), c.a);
         else if (c.what == Command::What::Hour) set_hour(c.a, c.b != 0);
-        else add_cloud(Kind(c.kind), c.a, c.b, c.c, c.d);
+        else if (c.what == Command::What::Remove) remove_cloud(c.kind);
+        else {
+            add_cloud(Kind(c.kind), c.a, c.b, c.c, c.d);
+            if (c.by_hand) sound(game::Sound::Place);
+        }
     }
 }
 void choose_weather(bool at_once) {
@@ -685,7 +808,7 @@ void show_clouds(const View& view) {
             body.strength *= row.seen;
         }
     }
-    graphics::show(s);
+    graphics::show(s, circles());
     if (graphics::talks.exchange(false)) {
         std::string ready, failed;
         {
@@ -790,76 +913,82 @@ void MT2FW_CALL on_update(void*, const char*, size_t) {
 
 // ---- The window
 
-Json label(const std::string& value, const char* tone = "") { return {{"type", "text"}, {"text", value}, {"tone", tone}}; }
-Json button(const std::string& id, const std::string& value, bool primary = false, bool disabled = false) {
-    return {{"type", "button"}, {"id", id}, {"text", value}, {"width", 185}, {"primary", primary}, {"disabled", disabled}};
-}
-// A list, because braces around one value of the Json type copy that value.
-Json row_of(std::vector<Json> children) { return {{"type", "columns"}, {"children", Json(std::move(children))}}; }
 std::string clock_text(float at) {
     char text[8];
     const int minutes = int(at * 60);
     sprintf_s(text, "%02d:%02d", minutes / 60 % 24, minutes % 60);
     return text;
 }
-Json window_content() {
-    Json c = Json::array();
-    c.push_back(label("Time of day", "heading"));
-    if (settings.day_night) {
-        c.push_back(label(clock_text(hour) + (choice.hold ? ", stopped" : ""), "success"));
-        c.push_back(row_of({button("hour:7", "Morning"), button("hour:12", "Noon"), button("hour:17.4", "Sunset"), button("hour:0", "Midnight")}));
-        c.push_back(row_of({button("time", choice.hold ? "Let time go on" : "Stop time here")}));
-    } else {
-        c.push_back(label("Day and night are off in the settings of this mod.", "muted"));
-    }
-    c.push_back({{"type", "separator"}});
-    c.push_back(label("Weather", "heading"));
-    if (settings.weather) {
-        std::string now = kind_names[size_t(kind)];
-        if (choice.kind) now += choice.until > 0 ? ", chosen for " + std::to_string(std::max(1, int(std::ceil((choice.until - world_time) / 60)))) + " more minutes" : ", chosen by you";
-        c.push_back(label(now, "success"));
-        std::vector<Json> row{button("weather:-1", "Changing", !choice.kind)};
-        for (size_t i = 0; i < kinds; ++i) {
-            row.push_back(button("weather:" + std::to_string(i), kind_names[i], choice.kind == Kind(i)));
-            if (row.size() == 4) c.push_back(row_of(std::exchange(row, {})));
-        }
-        if (!row.empty()) c.push_back(row_of(std::move(row)));
-    } else {
-        c.push_back(label("Weather is off in the settings of this mod.", "muted"));
-    }
-    c.push_back({{"type", "separator"}});
-    c.push_back(label("Make a cloud", "heading"));
-    c.push_back(label("It appears high above the middle of your view and drifts with the wind for 90 seconds. Zoom out to see it from above.", "muted"));
-    c.push_back(row_of({button("cloud:2", "Rain cloud", false, !effects_ready), button("cloud:3", "Thundercloud", false, !effects_ready),
-                        button("cloud:4", "Snow cloud", false, !effects_ready), button("cloud:0", "Sunny spot", false, !effects_ready)}));
-    c.push_back(row_of({button("clouds_off", "Remove all", false, live_clouds.empty())}));
-    c.push_back({{"type", "separator"}});
-    c.push_back(label("Visitors", "heading"));
-    if (blocked) c.push_back(label("In co-op, time and weather are only a picture, and what you choose here is seen by you alone.", "muted"));
-    else if (!settings.visitors) c.push_back(label("Their reactions are off in the settings of this mod.", "muted"));
+std::string weather_text() {
+    if (!settings.weather) return "Off in the settings of this mod";
+    const std::string now = kind_names[size_t(kind)];
+    if (!choice.kind) return now;
+    return choice.until > 0 ? now + ", chosen for " + std::to_string(std::max(1, int(std::ceil((choice.until - world_time) / 60)))) + " more minutes" : now + ", chosen by you";
+}
+constexpr int window_width = 660, window_height = 508;
+constexpr std::pair<float, const char*> hours[]{{7.f, "Morning"}, {12.f, "Noon"}, {17.4f, "Sunset"}, {0.f, "Midnight"}};
+// The game keeps the layout of the window. Only texts and states change while it is open.
+Json window_widgets() {
+    Json list = Json::array();
+    const bool open = world_open;
+    const auto panel = [&](const char* id, int y, int height) {
+        list.push_back({{"type", "panel"}, {"id", id}, {"x", 16}, {"y", y}, {"width", 628}, {"height", height}, {"tone", "subtle"}, {"visible", open}});
+    };
+    const auto text = [&](const char* id, int x, int y, int width, int height, const std::string& value, int size, const char* tone, bool visible) {
+        list.push_back({{"type", "text"}, {"id", id}, {"x", x}, {"y", y}, {"width", width}, {"height", height}, {"text", value}, {"size", size}, {"tone", tone}, {"visible", visible}});
+    };
+    const auto button = [&](const std::string& id, int x, int y, int width, const std::string& value, const char* style, bool selected, bool disabled) {
+        list.push_back({{"type", "button"}, {"id", id}, {"x", x}, {"y", y}, {"width", width}, {"height", 34}, {"text", value}, {"size", 15}, {"style", style},
+                        {"selected", selected}, {"disabled", disabled}, {"visible", open}});
+    };
+    const auto column = [](size_t i) { return 32 + int(i) * 150; };
+
+    panel("time_area", 14, 108);
+    text("time_title", 32, 24, 200, 26, "Time of day", 19, "", open);
+    text("time_now", 240, 26, 384, 24, settings.day_night ? clock_text(hour) + (choice.hold ? ", stopped" : "") : "Off in the settings of this mod", 16, "muted", open);
+    for (size_t i = 0; i < std::size(hours); ++i) button("hour_" + std::to_string(i), 32 + int(i) * 120, 68, 112, hours[i].second, "button", false, !settings.day_night);
+    button("time", 512, 68, 112, choice.hold ? "Go on" : "Stop", "button", choice.hold.has_value(), !settings.day_night);
+
+    panel("weather_area", 132, 150);
+    text("weather_title", 32, 142, 200, 26, "Weather", 19, "", open);
+    text("weather_now", 240, 144, 384, 24, weather_text(), 16, "muted", open);
+    button("weather_changing", column(0), 186, 142, "Changing", "tab", settings.weather && !choice.kind, !settings.weather);
+    for (size_t i = 0; i < kinds; ++i) button("weather_" + std::to_string(i), column((i + 1) % 4), 186 + int((i + 1) / 4) * 42, 142, kind_names[i], "tab", settings.weather && choice.kind == Kind(i), !settings.weather);
+
+    panel("cloud_area", 292, 78);
+    text("cloud_title", 32, 302, 300, 26, "Your own clouds", 19, "", open);
+    text("cloud_help", 32, 332, 440, 30, "Make them with the Clouds button in the build bar.", 15, "muted", open);
+    button("clouds_off", column(3), 314, 142, "Remove all", "button", false, live_clouds.empty());
+
+    panel("visitor_area", 380, 114);
+    text("visitor_title", 32, 390, 592, 26, "Visitors", 19, "", open);
+    std::string now, meaning;
+    if (blocked) now = "In co-op, time and weather are only a picture, and what you choose here is seen by you alone.";
+    else if (!settings.visitors) now = "Their reactions are off in the settings of this mod.";
     else {
-        c.push_back(label(std::to_string(counted.outside) + " outside, " + std::to_string(counted.inside) + " in buildings, " + std::to_string(counted.wet) + " in rain or snow, " +
-                          std::to_string(counted.sunny) + " in sunny spots"));
-        c.push_back(label("Rain makes them hurry, spoils the view and makes them want company. Snow slows them down but looks nice. A sunny spot lifts their mood.", "muted"));
+        now = std::to_string(counted.outside) + " outside, " + std::to_string(counted.inside) + " in buildings, " + std::to_string(counted.wet) + " in rain or snow, " + std::to_string(counted.sunny) + " in sunny spots";
+        meaning = "Rain makes them hurry and want company. Snow slows them down but looks nice. A sunny spot lifts their mood.";
     }
-    return c;
+    text("visitor_now", 32, 420, 592, 24, now, 15, "", open);
+    text("visitor_meaning", 32, 444, 592, 44, meaning, 15, "muted", open);
+
+    text("no_world", 32, 220, 592, 40, "Load a world first.", 22, "", !open);
+    return list;
 }
 void click(const std::string& id) {
     if (id == "time") return choice.hold ? let_time_run() : set_hour(hour, true);
     if (id == "clouds_off") {
-        for (auto& row : live_clouds) row.cloud.age = std::max(row.cloud.age, row.cloud.life);
+        for (auto& row : live_clouds) row.cloud.end();
         return;
     }
-    const auto split = id.find(':');
+    if (id == "weather_changing") return set_weather(std::nullopt, 0);
+    const auto split = id.find('_');
     if (split == std::string::npos) return log("warn", "Unknown button " + id);
     const auto action = id.substr(0, split);
-    const float value = std::stof(id.substr(split + 1));
-    if (action == "hour") set_hour(value, choice.hold.has_value());
-    else if (action == "weather") set_weather(value < 0 ? std::nullopt : std::optional(Kind(int(value))), 0);
-    else if (action == "cloud") {
-        if (const auto view = read_view()) add_cloud(Kind(int(value)), view->target.x, view->target.z, 45, 90);
-        else log("warn", "No view to place a cloud in");
-    } else log("warn", "Unknown button " + id);
+    const auto value = size_t(std::stoul(id.substr(split + 1)));
+    if (action == "hour" && value < std::size(hours)) set_hour(hours[value].first, choice.hold.has_value());
+    else if (action == "weather" && value < kinds) set_weather(Kind(value), 0);
+    else log("warn", "Unknown button " + id);
 }
 void MT2FW_CALL on_render(void*, const char*, size_t) {
     try {
@@ -871,9 +1000,9 @@ void MT2FW_CALL on_render(void*, const char*, size_t) {
         graphics::upload(block);
         if (request("ui.app", {{"id", "main"}, {"title", "Day and Weather"}}).at("open_requested").get<bool>()) window_open = true;
         if (!window_open) return;
-        const auto result = request("ui.document", {{"document", {{"id", "main"}, {"title", "Day and Weather"}, {"width", 860}, {"height", 700},
-            {"content", {{"type", "panel"}, {"id", "root"}, {"children", world_open ? window_content() : Json::array({label("Load a world first.", "muted")})}}}}}});
-        window_open = result.at("open").get<bool>();
+        const auto result = request("ui.native", {{"id", "main"}, {"open", true}, {"width", window_width}, {"height", window_height}, {"widgets", window_widgets()}});
+        if (!result.value("ready", false)) return;  // the game changes its screen
+        window_open = result.value("open", true);
         for (const auto& id : result.value("clicked", Json::array())) click(id.get<std::string>());
     } catch (const std::exception& error) {
         window_open = false;
@@ -899,6 +1028,7 @@ void close_world() {
     world_open = false;
     shared_world = false;
     lit_environment = nullptr;
+    tool_held = false;
     end_clouds(true);
     if (!graphics::uninstall_clouds()) log("warn", "Another mod uses glClear or glUseProgram. This mod stays in front of it");
     visitor_cursor = 0;
@@ -923,6 +1053,7 @@ void MT2FW_CALL on_world_ready(void*, const char*, size_t) {
         } catch (const std::exception& error) {
             log("error", std::string("No clouds to make: ") + error.what());
         }
+        if (buttons_ready) request("tools.update", {{"id", "clouds"}, {"enabled", effects_ready}});
         try {
             graphics::install_clouds();
         } catch (const std::exception& error) {
@@ -955,13 +1086,6 @@ void release() {
     if (!graphics::uninstall()) log("warn", "Another mod uses glShaderSource. This mod stays in front of it");
 }
 
-int32_t ask(Command command) {
-    if (!shared_world) return 0;
-    const std::lock_guard lock(shared_gate);
-    if (commands.size() >= 256) return 0;
-    commands.push_back(command);
-    return 1;
-}
 bool finite(std::initializer_list<float> values) {
     return std::all_of(values.begin(), values.end(), [](float v) { return std::isfinite(v); });
 }
@@ -1012,11 +1136,13 @@ extern "C" MT2FW_EXPORT int MT2FW_CALL MT2FW_PluginLoad(const MT2FW_Host* api) {
         environment_swap.install(game::environment_slot, game::update_environment, environment_detour);
         hooked = true;
         particles_swap.install(game::particles_slot, game::update_particles, particles_detour);
+        add_buttons();
         tokens[0] = host->subscribe(host->context, "update", on_update, nullptr);
         tokens[1] = host->subscribe(host->context, "render", on_render, nullptr);
         tokens[2] = host->subscribe(host->context, "world_ready", on_world_ready, nullptr);
         tokens[3] = host->subscribe(host->context, "world_leave", on_world_leave, nullptr);
         tokens[4] = host->subscribe(host->context, "config_changed", on_config, nullptr);
+        tokens[5] = host->subscribe(host->context, "tool", on_tool, nullptr);
         for (const auto token : tokens)
             if (!token) throw std::runtime_error("Event subscription failed");
         log("info", "Day, night and weather are ready");

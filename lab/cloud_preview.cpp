@@ -5,12 +5,13 @@
 //   mix FIELD VALUE                       changes one value of the weather
 //   target X Y Z | noon X Y Z | seconds S | drift X Z | flash F | layer STRENGTH | quality Q
 //   body KIND X BASE Z RADIUS STRENGTH SEED FLASH | nobody
+//   ring X Z RADIUS RED GREEN BLUE LINE FILL DASHES | norings
 //   ground 1                              also lights the ground like the hour and the weather, with shadows of clouds
 //   quality 0 fast, 1 high, 2 automatic
 //   second COLOR.rgba8 DEPTH.f32 32 values  a closer picture of the same place with its view and projection
 //   move SHARE 32 values                  looks at the pictures from another view and projection, SHARE of the closer one
 //   save FILE.rgba8 | time COUNT
-#include "../src/clouds.h"
+#include "../src/ground_ring.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -169,6 +170,8 @@ int main(int argc, char** argv) {
         clouds::Target target;
         clouds::Camera camera;
         clouds::Scene scene;
+        rings::Set circles;
+        rings::Renderer ring_renderer;
         Weather weather;
         float hour = 12, night_light = 1, flash = 0;
         float noon[]{0.31f, 0.92f, 0.11f};
@@ -280,6 +283,12 @@ int main(int argc, char** argv) {
             else if (kind == "layer") s >> scene.layer_strength;
             else if (kind == "quality") { int q = 1; s >> q; scene.quality = clouds::Quality(q); }
             else if (kind == "nobody") scene.bodies = 0;
+            else if (kind == "norings") circles.count = 0;
+            else if (kind == "ring") {
+                rings::Ring r;
+                s >> r.x >> r.z >> r.radius >> r.color.r >> r.color.g >> r.color.b >> r.line >> r.fill >> r.dashes;
+                circles.add(r);
+            }
             else if (kind == "body") {
                 int k = 0;
                 float x = 0, base = 0, z = 0, radius = 0, strength = 0, seed = 0, spark = 0;
@@ -290,6 +299,7 @@ int main(int argc, char** argv) {
                 std::getline(s >> std::ws, path);
                 ready();
                 renderer.draw(scene, camera, target);
+                ring_renderer.draw(circles, camera, target);
                 std::vector<char> out(color.size());
                 glBindTexture(GL_TEXTURE_2D, target.color);
                 glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
@@ -301,7 +311,7 @@ int main(int argc, char** argv) {
                 s >> count;
                 ready();
                 // The first round raises the clocks of the card. A slow card gives up when too many pictures wait.
-                const auto round = [&] { for (int i = 0; i < count; ++i) { renderer.draw(scene, camera, target); if (i % 4 == 3) glFinish(); } };
+                const auto round = [&] { for (int i = 0; i < count; ++i) { renderer.draw(scene, camera, target); ring_renderer.draw(circles, camera, target); if (i % 4 == 3) glFinish(); } };
                 round();
                 glFinish(); QueryPerformanceCounter(&begin);
                 round();

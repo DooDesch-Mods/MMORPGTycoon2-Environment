@@ -18,7 +18,8 @@ target_link_libraries(MT2Environment PRIVATE bcrypt opengl32)
 set_target_properties(MT2Environment PROPERTIES RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/package/doodesch.environment>")
 add_custom_command(TARGET MT2Environment POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/mod.json" "$<TARGET_FILE_DIR:MT2Environment>/mod.json"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data" "$<TARGET_FILE_DIR:MT2Environment>/data")
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data" "$<TARGET_FILE_DIR:MT2Environment>/data"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:MT2Environment>/assets")
 
 # The shader check compiles shaders of the game with the changes of this mod, without the game. The steer plugin is a second mod that uses the interface.
 option(ENVIRONMENT_LAB "Build the shader check and the steer plugin" OFF)
