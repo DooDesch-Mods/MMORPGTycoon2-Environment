@@ -4,7 +4,7 @@ Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your su
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/environment](https://support.doodesch.de/environment).
 
-> Version 0.1.0 has not been tested in the game yet. Keep a copy of a save you care about.
+> This is an early version. The reactions of subscribers and co-op have not been tested in the game yet, and nights are still very dark. Keep a copy of a save you care about.
 
 ## What it does
 

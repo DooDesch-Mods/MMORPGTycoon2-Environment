@@ -11,6 +11,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 const MT2FW_Host* host = nullptr;
@@ -37,9 +38,9 @@ void MT2FW_CALL on_render(void*, const char*, size_t) {
 }
 // Microseconds for one request.
 int bench() {
-    static char output[1024 * 1024];
+    static std::vector<char> output(host->request(host->context, "patches.status", "{}", nullptr, 0));
     const double begin = seconds();
-    for (int i = 0; i < 20; ++i) host->request(host->context, "patches.status", "{}", output, sizeof output);
+    for (int i = 0; i < 20; ++i) host->request(host->context, "patches.status", "{}", output.data(), output.size());
     return int((seconds() - begin) / 20 * 1e6);
 }
 int run(const std::string& line) {

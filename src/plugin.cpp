@@ -94,7 +94,8 @@ std::atomic<bool> shared_world{false};
 std::atomic<uint64_t> particle_errors{0};
 
 Json request(const char* operation, const Json& arguments) {
-    static thread_local std::vector<char> output(1024 * 1024);
+    // Without a buffer, the framework names the size it wants and runs nothing.
+    static thread_local std::vector<char> output(host->request(host->context, operation, "{}", nullptr, 0));
     const auto encoded = arguments.dump();
     const auto length = host->request(host->context, operation, encoded.c_str(), output.data(), output.size());
     if (!length || length > output.size()) throw std::runtime_error(std::string("No framework response for ") + operation);

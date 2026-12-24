@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Fixed
+
+- The mod loads. In 0.1.0 the framework refused it with "Native plugin initialization rejected".
+
 ## 0.1.0
 
 ### Added
