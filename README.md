@@ -4,7 +4,7 @@ Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your su
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/environment](https://support.doodesch.de/environment).
 
-> This is an early version. The new clouds of 0.2.0, the needs of subscribers and co-op have not been tested in the game yet. Keep a copy of a save you care about.
+> This is an early version. Keep a copy of a save you care about.
 
 ## What it does
 
@@ -12,8 +12,8 @@ Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your su
 - Seven kinds of weather change by themselves: clear, cloudy, rain, thunderstorm, snow, fog and wind.
 - Rain makes the ground dark and shiny. Puddles grow in it and dry up later. Snow stays on the ground for a while.
 - Clouds with depth and soft edges drift over your world and throw shadows. They take the colors of the hour, and lightning lights them from the inside.
-- The clouds open above the place you look at, so you can always see what you build.
-- You make your own clouds: a rain cloud, a thundercloud, a snow cloud or a sunny spot. Seen from above, you can look through them.
+- The clouds hang high in the air. While you build, you see only their shadows, the darker light, the rain and the lightning. Zoom far out, and the clouds come into view.
+- You make your own clouds: a rain cloud, a thundercloud, a snow cloud or a sunny spot. From above, you see rain and snow fall from them.
 
 Light and sky start from what you have set for each region. The mod never changes those settings.
 
@@ -36,7 +36,7 @@ Open **Day and Weather** from the list of mod windows.
 
 - **Time of day:** jump to morning, noon, sunset or midnight, or stop the time.
 - **Weather:** choose one kind, or let it change by itself.
-- **Make a cloud:** it appears in the middle of your view and drifts with the wind for 90 seconds.
+- **Make a cloud:** it appears high above the middle of your view and drifts with the wind for 90 seconds.
 
 Your choice is saved with the world.
 
@@ -76,14 +76,14 @@ Time and weather are only a picture in a co-op session. Subscribers do not react
 
 ## What the clouds cost
 
-Measured at 1920x1080 without the game, on the time the graphics card needs for one picture:
+While you build, the clouds are out of view and cost nothing. Zoomed far out, the graphics card needs this time for one picture, measured at 1920x1080 on a recorded picture of the game:
 
 | | GeForce RTX 3070 Laptop | Radeon graphics in the processor |
 | --- | --- | --- |
-| Clear sky | 0.3 to 0.8 ms | 2 to 3 ms |
-| Thunderstorm, High | 1.0 to 1.9 ms | 13 ms |
-| Thunderstorm, Automatic | 0.6 to 1.9 ms | 4 to 5 ms |
-| Eight large clouds of your own in one spot, High | 3 to 8 ms | 29 to 32 ms |
+| Clear sky | 1 to 2 ms | 2 to 3 ms |
+| Thunderstorm, High | 1 to 4 ms | 14 ms |
+| Thunderstorm, Automatic | 1 to 2 ms | 6 ms |
+| Eight large clouds of your own, Automatic | 2 to 3 ms | 3 ms |
 
 ## For other mods
 

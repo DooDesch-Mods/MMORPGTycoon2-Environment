@@ -36,8 +36,17 @@ inline void load() {
 }
 
 enum class Quality { Fast, High, Automatic };
+// Buildings reach 70 units and mountains 210. The game's own clouds hang between 400 and 500. While the player builds, the
+// camera is far below that. Beyond a distance of about 650, it comes out above the clouds.
+constexpr float layer_base = 420, layer_height = 95, body_base = 390, farthest = 3200;
+// The clouds show only from above. While the player builds, the camera is below them, and only their shadows, the light and
+// the rain tell of them. From the height of the world map they would hide the regions.
+inline float shown_from(float height) {
+    return smooth(layer_base + layer_height + 25, layer_base + layer_height + 230, height) * (1 - smooth(4500, 8000, height));
+}
 struct Body {
     float x = 0, base = 0, z = 0, radius = 45, height = 40, strength = 1, dark = 0, seed = 0, flash = 0;
+    float ground = 0, rain = 0, snow = 0;
     Color tone{1, 1, 1};
 };
 // Everything about the clouds of one moment, in the units of the world.
@@ -51,7 +60,6 @@ struct Scene {
     Quality quality = Quality::High;
     std::array<Body, max_spots> body;
 };
-constexpr float layer_base = 175, layer_height = 85, farthest = 3200;
 
 inline Color linear(Color c) { return {std::pow(c.r, 2.2f), std::pow(c.g, 2.2f), std::pow(c.b, 2.2f)}; }
 // The light on the clouds follows the light on the world.
@@ -73,8 +81,9 @@ inline void look(Scene& s, const Light& light, const Weather& weather, float fla
 inline Body body_of(Kind kind, float x, float ground, float z, float radius, float strength, float seed, float flash) {
     Body b;
     const bool storm = kind == Kind::Storm, snow = kind == Kind::Snow;
-    b.x = x; b.z = z; b.base = ground + 30; b.radius = radius * 1.12f; b.strength = strength; b.seed = seed; b.flash = flash;
+    b.x = x; b.z = z; b.ground = ground; b.base = std::max(body_base, ground + 250); b.radius = radius * 1.12f; b.strength = strength; b.seed = seed; b.flash = flash;
     b.height = std::clamp(radius * (storm ? 1.25f : 0.85f), 16.f, 110.f);
+    b.rain = snow ? 0 : (storm ? 1.25f : 1.f) * strength; b.snow = snow ? strength : 0;
     b.dark = storm ? 0.80f : snow ? 0 : 0.38f;
     if (snow) b.tone = {1.04f, 1.05f, 1.08f};
     return b;
@@ -146,8 +155,8 @@ public:
         }
         return id;
     }
-    static GLuint program(const std::string& fragment) {
-        const GLuint id = gl::CreateProgram(), parts[]{shader(GL_VERTEX_SHADER, cloud_glsl::screen_vertex), shader(GL_FRAGMENT_SHADER, fragment)};
+    static GLuint program(const std::string& fragment, const std::string& vertex = cloud_glsl::screen_vertex) {
+        const GLuint id = gl::CreateProgram(), parts[]{shader(GL_VERTEX_SHADER, vertex), shader(GL_FRAGMENT_SHADER, fragment)};
         for (const auto part : parts) gl::AttachShader(id, part);
         gl::LinkProgram(id);
         for (const auto part : parts) gl::DeleteShader(part);
@@ -213,7 +222,7 @@ private:
         float steps;
     };
     static constexpr Level levels[]{{2, 40}, {3, 24}, {4, 16}};
-    static constexpr int map_size = 256, noise_size = 128;
+    static constexpr int map_size = 384, noise_size = 128;
     static constexpr unsigned clocks = 4;
     GLuint clock_[clocks * 2]{};
     unsigned clock_begin_ = 0, clock_end_ = 0, measured_ = 0;
@@ -309,7 +318,7 @@ private:
         put(0, eye[0], eye[1], eye[2], s.seconds);
         put(1, v[0] / p[0], v[4] / p[0], v[8] / p[0], p[14]);
         put(2, v[1] / p[5], v[5] / p[5], v[9] / p[5], p[10]);
-        put(3, forward[0], forward[1], forward[2], farthest);
+        put(3, forward[0], forward[1], forward[2], std::max(farthest, eye[1] * 2));
         put(4, s.sun[0], s.sun[1], s.sun[2], s.flash);
         put(5, s.sun_color.r, s.sun_color.g, s.sun_color.b, level.steps);
         put(6, s.top.r, s.top.g, s.top.b, s.flash_place); put(7, s.base.r, s.base.g, s.base.b, 0); put(8, s.haze.r, s.haze.g, s.haze.b, 0);
@@ -324,11 +333,11 @@ private:
             at[0] += forward[0] * way; at[1] += forward[2] * way;
             inner = way * 0.42f; outer = way * 1.15f + 60;
         }
-        put(10, at[0] - farthest, at[1] - farthest, 1 / (2 * farthest), 0);
+        const float shown = shown_from(eye[1]);
+        if (shown < 0.01f) return false;
+        const float layer = s.layer_strength * shown, range = std::max(farthest, eye[1] * 2);
+        put(10, at[0] - range, at[1] - range, 1 / (2 * range), 0);
         put(11, at[0], at[1], inner, outer);
-        // A camera at the height of the clouds would look through grey vapor. They appear above it and below it.
-        const float over = smooth(layer_base + layer_height, layer_base + layer_height + 150, eye[1]), under = 1 - smooth(layer_base - 45, layer_base - 10, eye[1]);
-        const float layer = s.layer_strength * std::max(over, under);
         put(12, s.drift_x, s.drift_z, s.cover, layer);
         const int width = std::max(to.width / level.divide, 8), height = std::max(to.height / level.divide, 8);
         put(13, float(width), float(height), 1.f / float(width), 1.f / float(height));
@@ -345,7 +354,8 @@ private:
             const auto& b = s.body[size_t(order[size_t(i)])];
             if (b.strength < 0.01f) continue;
             put(16 + count, b.x, b.base, b.z, b.radius);
-            put(24 + count, b.height, b.strength, b.dark, b.seed);
+            put(24 + count, b.height, b.strength * shown, b.dark, b.seed);
+            put(40 + count, b.rain * shown, b.snow * shown, b.ground, 0);
             put(32 + count, b.tone.r, b.tone.g, b.tone.b, b.flash);
             ++count;
         }

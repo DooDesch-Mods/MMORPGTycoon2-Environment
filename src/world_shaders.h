@@ -54,12 +54,12 @@ float mt2env_noise(vec2 p)
 	return mix(mix(mt2env_hash(i), mt2env_hash(i + vec2(1.0, 0.0)), f.x),
 		mix(mt2env_hash(i + vec2(0.0, 1.0)), mt2env_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float mt2env_field(vec2 p, float cover)
+float mt2env_field(vec2 p, float cover, float soft)
 {
 	p /= 150.0;
 	float n = mt2env_noise(p) * 0.6 + mt2env_noise(p * 2.3 + 7.1) * 0.28 + mt2env_noise(p * 5.1 + 3.7) * 0.12;
 	float edge = mix(0.78, 0.10, cover);
-	return smoothstep(edge, edge + 0.22, n);
+	return smoothstep(edge, edge + soft, n);
 }
 )glsl";
 
@@ -84,7 +84,7 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	vec3 vertical = worldToView[1].xyz;
 	float up = dot(N, vertical);
 	float wet = mt2env.ground.x, pools = mt2env.ground.y, snow = mt2env.ground.z, rain = mt2env.glow.y, sunny = 0.0;
-	float shadow = mt2env.clouds.y < 0.01 ? 0.0 : mt2env_field(worldPosition.xz + mt2env.clouds.zw, mt2env.clouds.x) * mt2env.clouds.y * 0.62;
+	float shadow = mt2env.clouds.y < 0.01 ? 0.0 : mt2env_field(worldPosition.xz + mt2env.clouds.zw, mt2env.clouds.x, 0.34) * mt2env.clouds.y * 0.62;
 	int count = int(mt2env.glow.z);
 	for (int i = 0; i < count; i++)
 	{
@@ -93,7 +93,8 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 		// A frayed edge, because a cloud is no circle.
 		float inside = 1.0 - smoothstep(spot.z * 0.70, spot.z * 1.05, length(from) * (0.78 + 0.46 * mt2env_noise(from / spot.z * 2.8 + 3.7)));
 		wet = max(wet, inside * spot.w); pools = max(pools, inside * spot.w); rain = max(rain, inside * info.x * spot.w);
-		shadow = max(shadow, inside * info.x);
+		// The cloud hangs high, so the edge of its shadow is soft.
+		shadow = max(shadow, (1.0 - smoothstep(spot.z * 0.45, spot.z * 1.35, length(from) * (0.90 + 0.20 * mt2env_noise(from / spot.z * 2.0 + 3.7)))) * info.x);
 		snow = max(snow, inside * info.y);
 		sunny = max(sunny, inside * info.z);
 	}

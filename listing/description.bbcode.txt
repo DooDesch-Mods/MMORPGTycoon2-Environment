@@ -12,7 +12,7 @@ In your world it is always the same hour of the same day. With [b]Environment[/b
 [*][b]Wet ground.[/b] Rain makes everything dark and shiny. Puddles grow and dry up again. Snow stays for a while.[/*]
 [*][b]Real clouds.[/b] They have depth and soft edges, turn red at sunset, and light up when lightning strikes.[/*]
 [*][b]Your own clouds.[/b] Put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.[/*]
-[*][b]A clear view from above.[/b] The clouds open above the place you look at, so you always see what you build.[/*]
+[*][b]A clear view while you build.[/b] The clouds hang high in the air. Up close you see their shadows, the darker light and the rain. Zoom far out, and the clouds come into view.[/*]
 [/list]
 
 [size=5][b]How subscribers react[/b][/size]
@@ -34,7 +34,7 @@ Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64) and [url=https:
 [/list]
 
 [size=5][b]Choose time and weather[/b][/size]
-Open [b]Day and Weather[/b] from the list of mod windows. Jump to an hour or stop the time, choose a kind of weather, or make a cloud in the middle of your view.
+Open [b]Day and Weather[/b] from the list of mod windows. Jump to an hour or stop the time, choose a kind of weather, or make a cloud above the middle of your view.
 
 [size=5][b]Good to know[/b][/size]
 [list]

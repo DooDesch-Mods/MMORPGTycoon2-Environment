@@ -93,6 +93,7 @@ uniform vec4 c[48];
 #define body(i) c[16 + (i)]
 #define bodyLook(i) c[24 + (i)]
 #define bodyTone(i) c[32 + (i)]
+#define bodyFall(i) c[40 + (i)]
 )glsl";
 
 // Where the layer has clouds, seen from above. Drawn once per picture, so that the rays read it cheaply.
@@ -102,7 +103,7 @@ out float result;
 void main()
 {
 	vec2 p = mapOrigin + uv / mapScale;
-	float there = mt2env_field(p + driftNow, coverNow);
+	float there = mt2env_field(p + driftNow, coverNow, 0.22);
 	// The clouds dissolve where the player looks.
 	float open = smoothstep(hole.z, hole.w, distance(p, hole.xy) * (0.86 + 0.28 * mt2env_noise(p / 60.0)));
 	result = clamp((there - 0.32) * 1.47 - (1.0 - open) * 1.15, 0.0, 1.0);
@@ -230,6 +231,44 @@ void drawLayer(vec3 way, float scene, float jitter)
 	march(-1, t.x, min(min(t.y, scene), farthest / length(way)), way, jitter);
 }
 
+// The part of the way inside of an upright round column.
+vec2 insideColumn(vec4 a, float size, vec3 way, vec2 t)
+{
+	vec2 from = eye.xz - a.xz;
+	float qa = dot(way.xz, way.xz), qb = dot(from, way.xz), qc = dot(from, from) - a.w * a.w * size;
+	if (qa < 1e-6) return qc > 0.0 ? vec2(1.0, 0.0) : t;
+	float root = qb * qb - qa * qc;
+	if (root <= 0.0) return vec2(1.0, 0.0);
+	root = sqrt(root);
+	return vec2(max(t.x, (-qb - root) / qa), min(t.y, (-qb + root) / qa));
+}
+// Rain and snow between a cloud and the ground.
+void fall(int i, vec3 way, float scene, float jitter)
+{
+	vec4 a = body(i), much = bodyFall(i);
+	if (much.x + much.y < 0.01) return;
+	float dist = length(way), top = a.y + bodyLook(i).x * 0.15;
+	vec2 t = insideColumn(a, 0.90, way, between(much.z, top, way));
+	t.y = min(t.y, scene);
+	if (t.y <= t.x) return;
+	float pace = (t.y - t.x) / 10.0, snow = much.y / (much.x + much.y);
+	// From above, the way through the column is much longer than from the side.
+	float thick = 0.0110 * mix(1.0, 0.16, abs(way.y) / dist) * (much.x + much.y);
+	vec3 color = mix(baseLight, topLight, 0.7) * mix(1.15, 1.5, snow) + sunColor * mix(0.16, 0.42, snow);
+	for (int k = 0; k < 10; k++)
+	{
+		vec3 p = eye + way * (t.x + pace * (float(k) + jitter));
+		float h = (p.y - much.z) / (top - much.z), r = length(p.xz - a.xz) / a.w;
+		vec3 q = vec3(p.x + p.y * 0.06, p.y, p.z) + bodyLook(i).w * 37.0;
+		float streak = textureLod(noise, vec3(q.x / 95.0, (q.y + seconds * mix(120.0, 14.0, snow)) / mix(900.0, 260.0, snow), q.z / 95.0), 0.0).g;
+		float d = (1.0 - smoothstep(0.45, 0.94, r)) * mix(0.25, 1.3, smoothstep(0.30, 0.75, streak)) * mix(0.55, 1.0, h);
+		d *= smoothstep(nearFade.x, nearFade.y, (t.x + pace * float(k)) * dist);
+		float part = 1.0 - exp(-d * thick * pace * dist);
+		light += clear * part * color;
+		clear *= 1.0 - part;
+	}
+}
+
 void main()
 {
 	vec2 screen = uv * 2.0 - 1.0;
@@ -246,19 +285,13 @@ void main()
 	for (int i = 0; i < int(bodyCount) && clear > 0.02; i++)
 	{
 		vec4 a = body(i);
-		vec2 t = between(a.y, a.y + bodyLook(i).x * 1.05, way);
-		// The part of the way inside of the round outline.
-		vec2 from = eye.xz - a.xz;
-		float qa = dot(way.xz, way.xz), qb = dot(from, way.xz), qc = dot(from, from) - a.w * a.w * 1.25;
-		if (qa < 1e-6) { if (qc > 0.0) continue; }
-		else
+		if (way.y > 0.0) fall(i, way, scene, jitter);
+		if (bodyLook(i).y > 0.01)
 		{
-			float root = qb * qb - qa * qc;
-			if (root <= 0.0) continue;
-			root = sqrt(root);
-			t = vec2(max(t.x, (-qb - root) / qa), min(t.y, (-qb + root) / qa));
+			vec2 t = insideColumn(a, 1.25, way, between(a.y, a.y + bodyLook(i).x * 1.05, way));
+			march(i, t.x, min(t.y, scene), way, jitter);
 		}
-		march(i, t.x, min(t.y, scene), way, jitter);
+		if (way.y <= 0.0) fall(i, way, scene, jitter);
 	}
 	if (!above) drawLayer(way, scene, jitter);
 	result = vec4(light, 1.0 - clear);

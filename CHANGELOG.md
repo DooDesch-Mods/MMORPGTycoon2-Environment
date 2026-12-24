@@ -1,8 +1,19 @@
 # Changelog
 
-## 0.2.0
+## 0.2.1
 
-The new clouds were drawn over pictures of the game, but not in a running game yet.
+### Changed
+
+- All clouds hang high in the air, as high as the clouds of the game. That includes the clouds you make yourself.
+- While you build, no cloud is in the picture. You see their shadows, the darker light, the rain and the lightning. Zoom far out, and the clouds fade in below you.
+- From above, rain and snow fall in a veil from your own clouds down to the ground.
+- The shadows of clouds have softer edges.
+- Rain, snow and bolts start higher above the ground.
+- The clouds cost nothing while they are out of view.
+
+Co-op and the walking speed of subscribers in bad weather are the parts to try out next.
+
+## 0.2.0
 
 ### Added
 
@@ -17,8 +28,6 @@ The new clouds were drawn over pictures of the game, but not in a running game y
 - The high clouds of the game are hidden while the new ones are on.
 
 ## 0.1.3
-
-The new clouds have not been seen in a running game yet.
 
 ### Changed
 

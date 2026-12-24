@@ -6,8 +6,8 @@ mmoEffectPrototype
 		{
 			name "Snow"
 			material "effect-env-snowflake";
-			lifetime 6 8;
-			speed 4 5;
+			lifetime 9 11;
+			speed 7 8;
 			size 0.10 0.18;
 			opacityAnim
 			{
@@ -19,11 +19,11 @@ mmoEffectPrototype
 			useCustomColor true;
 			customColorFactor 1.0;
 			rotateSpeed -45 45;
-			offset 0 31 0;
+			offset 0 72 0;
 			spawnShape "disc";
 			shapeParam 36;
 			shapeVector 0 -1 0;
-			spawnPerSecond 130;
+			spawnPerSecond 100;
 			randomMotion 0.03;
 			space "world";
 		}

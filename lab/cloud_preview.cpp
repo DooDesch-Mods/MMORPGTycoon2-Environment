@@ -7,6 +7,8 @@
 //   body KIND X BASE Z RADIUS STRENGTH SEED FLASH | nobody
 //   ground 1                              also lights the ground like the hour and the weather, with shadows of clouds
 //   quality 0 fast, 1 high, 2 automatic
+//   second COLOR.rgba8 DEPTH.f32 32 values  a closer picture of the same place with its view and projection
+//   move SHARE 32 values                  looks at the pictures from another view and projection, SHARE of the closer one
 //   save FILE.rgba8 | time COUNT
 #include "../src/clouds.h"
 #include <cstdio>
@@ -35,16 +37,63 @@ void main()
 	vec2 s = uv * 2.0 - 1.0;
 	float raw = texelFetch(depth, ivec2(gl_FragCoord.xy), 0).r;
 	vec3 p = v[0].xyz + (v[3].xyz + v[1].xyz * s.x + v[2].xyz * s.y) * (v[1].w / (raw * 2.0 - 1.0 - v[2].w));
-	float shadow = mt2env_field(p.xz + v[6].xy, v[6].z) * v[6].w * 0.62;
+	float shadow = mt2env_field(p.xz + v[6].xy, v[6].z, 0.34) * v[6].w * 0.62;
 	for (int i = 0; i < 8; i++) if (spot[i].z > 0.0)
 	{
-		float d = distance(p.xz, spot[i].xy) / spot[i].z + (mt2env_noise(p.xz / 14.0) - 0.5) * 0.35;
-		shadow = max(shadow, (1.0 - smoothstep(0.55, 1.05, d)) * spot[i].w);
+		vec2 from = p.xz - spot[i].xy;
+		float d = length(from) / spot[i].z * (0.90 + 0.20 * mt2env_noise(from / spot[i].z * 2.0 + 3.7));
+		shadow = max(shadow, (1.0 - smoothstep(0.45, 1.35, d)) * spot[i].w);
 	}
 	if (raw >= 1.0) shadow = 0.0;
 	result = vec4(pow(v[4].rgb * 0.72 * (1.0 - shadow) + v[5].rgb * 0.28, vec3(1.0 / 2.2)), 1.0);
 }
 )glsl";
+// Turns recorded pictures with depth into a surface that another camera can look at. Where the pictures end, there is sea.
+constexpr const char* mesh_vertex = R"glsl(
+out vec2 at;
+uniform sampler2D depth;
+uniform mat4 fromView, fromProjection, toView, toProjection;
+void main()
+{
+	ivec2 size = textureSize(depth, 0), cell = ivec2((gl_VertexID / 6) % (size.x - 1), (gl_VertexID / 6) / (size.x - 1));
+	ivec2 texel = cell + ivec2[6](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(0, 1), ivec2(1, 0), ivec2(1, 1))[gl_VertexID % 6];
+	at = (vec2(texel) + 0.5) / vec2(size);
+	vec2 s = at * 2.0 - 1.0;
+	float z = fromProjection[3][2] / (texelFetch(depth, texel, 0).r * 2.0 - 1.0 - fromProjection[2][2]);
+	vec4 p = vec4(s.x * z / fromProjection[0][0], s.y * z / fromProjection[1][1], z, 1.0);
+	gl_Position = toProjection * toView * inverse(fromView) * p;
+}
+)glsl";
+constexpr const char* mesh_fragment = R"glsl(
+in vec2 at;
+out vec4 result;
+uniform sampler2D color;
+uniform float share, wipe;
+void main()
+{
+	vec2 edge = min(at, 1.0 - at);
+	float part = share * smoothstep(0.0, 0.12, min(edge.x, edge.y));
+	if (part < 0.004) discard;
+	result = vec4(texture(color, at).rgb, part);
+	gl_FragDepth = wipe > 0.0 ? 1.0 : gl_FragCoord.z;
+}
+)glsl";
+constexpr const char* sea_fragment = R"glsl(
+in vec2 uv;
+out vec4 result;
+uniform mat4 toView, toProjection;
+void main()
+{
+	vec2 s = uv * 2.0 - 1.0;
+	mat3 turn = transpose(mat3(toView));
+	vec3 way = turn * vec3(s.x / toProjection[0][0], s.y / toProjection[1][1], 1.0), eye = -turn * toView[3].xyz;
+	float t = way.y < 0.0 ? -(eye.y + 8.0) / way.y : 1e9;
+	gl_FragDepth = clamp((toProjection[2][2] + toProjection[3][2] / t) * 0.5 + 0.5, 0.0, 1.0);
+	vec3 haze = mix(vec3(0.62, 0.82, 0.88), vec3(0.36, 0.66, 0.86), clamp(way.y * 2.5, 0.0, 1.0));
+	result = vec4(mix(vec3(0.125, 0.60, 0.76), haze, 1.0 - exp(-max(t - 900.0, 0.0) / 2600.0)), 1.0);
+}
+)glsl";
+struct Recorded { GLuint color = 0, depth = 0; float view[16]{}, projection[16]{}; };
 void light_ground(GLuint program, GLuint vertices, GLuint framebuffer, const clouds::Scene& s, const clouds::Camera& camera, const clouds::Target& to, const Light& light, const Weather& weather) {
     namespace gl = clouds::gl;
     const auto& w = camera.view;
@@ -59,7 +108,7 @@ void light_ground(GLuint program, GLuint vertices, GLuint framebuffer, const clo
     for (int i = 0; i < 2; ++i) { v[4 + i][0] = factors[i]->r; v[4 + i][1] = factors[i]->g; v[4 + i][2] = factors[i]->b; }
     const float slope = (clouds::layer_base + 20) / std::max(s.sun[1], 0.5f);
     v[6][0] = s.drift_x + s.sun[0] * slope; v[6][1] = s.drift_z + s.sun[2] * slope; v[6][2] = weather.cover; v[6][3] = weather.density * (1 - light.night * 0.6f);
-    for (int i = 0; i < s.bodies; ++i) { const auto& b = s.body[size_t(i)]; spot[i][0] = b.x; spot[i][1] = b.z; spot[i][2] = b.radius; spot[i][3] = 0.55f * b.strength; }
+    for (int i = 0; i < s.bodies; ++i) { const auto& b = s.body[size_t(i)]; spot[i][0] = b.x; spot[i][1] = b.z; spot[i][2] = b.radius / 1.12f; spot[i][3] = b.dark > 0.5f ? 0.65f : 0.45f; }
     gl::BindVertexArray(vertices);
     gl::BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     gl::FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, to.color, 0);
@@ -129,9 +178,51 @@ int main(int argc, char** argv) {
         clouds::gl::GenVertexArrays(1, &vertices); clouds::gl::GenFramebuffers(1, &framebuffer);
         const GLuint ground_program = clouds::Renderer::program(std::string("#version 330 core\n") + world::field_glsl + ground_glsl);
         const std::map<std::string, float Weather::*> fields{{"cover", &Weather::cover}, {"density", &Weather::density}, {"rain", &Weather::rain}, {"snow", &Weather::snow}, {"fog", &Weather::fog}, {"storm", &Weather::storm}, {"wind", &Weather::wind}};
+        const GLuint mesh_program = clouds::Renderer::program(std::string("#version 330 core\n") + mesh_fragment, std::string("#version 330 core\n") + mesh_vertex), sea_program = clouds::Renderer::program(std::string("#version 330 core\n") + sea_fragment);
+        const auto set_matrix = reinterpret_cast<PFNGLUNIFORMMATRIX4FVPROC>(reinterpret_cast<void*>(wglGetProcAddress("glUniformMatrix4fv")));
+        if (!set_matrix) throw std::runtime_error("OpenGL function missing: glUniformMatrix4fv");
+        Recorded first, second;
+        float share = -1;
+        const auto draw_moved = [&] {
+            namespace gl = clouds::gl;
+            gl::BindVertexArray(vertices); gl::BindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            gl::FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.color, 0);
+            gl::FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target.depth, 0);
+            glViewport(0, 0, target.width, target.height);
+            const auto matrix = [&](GLuint program, const char* name, const float* value) { set_matrix(gl::GetUniformLocation(program, name), 1, GL_FALSE, value); };
+            glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_ALWAYS);
+            gl::UseProgram(sea_program); matrix(sea_program, "toView", camera.view.data()); matrix(sea_program, "toProjection", camera.projection.data());
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            gl::UseProgram(mesh_program); matrix(mesh_program, "toView", camera.view.data()); matrix(mesh_program, "toProjection", camera.projection.data());
+            glDepthFunc(GL_LEQUAL); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            for (const auto* r : {&first, &second}) {
+                if (!r->color || (r == &second && share <= 0)) continue;
+                gl::Uniform1f(gl::GetUniformLocation(mesh_program, "share"), r == &second ? share : 1.f);
+                matrix(mesh_program, "fromView", r->view); matrix(mesh_program, "fromProjection", r->projection);
+                gl::ActiveTexture(GL_TEXTURE0 + 1); glBindTexture(GL_TEXTURE_2D, r->depth); gl::Uniform1i(gl::GetUniformLocation(mesh_program, "depth"), 1);
+                gl::ActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, r->color); gl::Uniform1i(gl::GetUniformLocation(mesh_program, "color"), 0);
+                const auto draw = [&](float wipe) {
+                    gl::Uniform1f(gl::GetUniformLocation(mesh_program, "wipe"), wipe);
+                    glDrawArrays(GL_TRIANGLES, 0, (target.width - 1) * (target.height - 1) * 6);
+                };
+                if (r == &second) {
+                    // The closer picture replaces the other one where it lies, also where roofs of the other one stand out.
+                    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE); glDepthFunc(GL_ALWAYS);
+                    draw(1);
+                    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthFunc(GL_LEQUAL);
+                }
+                draw(0);
+            }
+            glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST); glDepthFunc(GL_LESS);
+            gl::FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+            gl::BindFramebuffer(GL_FRAMEBUFFER, 0); gl::UseProgram(0);
+        };
         const auto ready = [&] {
-            glBindTexture(GL_TEXTURE_2D, target.color);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, target.width, target.height, GL_RGBA, GL_UNSIGNED_BYTE, color.data());
+            if (share >= 0) draw_moved();
+            else {
+                glBindTexture(GL_TEXTURE_2D, target.color);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, target.width, target.height, GL_RGBA, GL_UNSIGNED_BYTE, color.data());
+            }
             const auto light = light_at(hour, weather, night_light);
             clouds::look(scene, light, weather, flash);
             scene.sun = direction_at(hour, noon);
@@ -153,6 +244,28 @@ int main(int argc, char** argv) {
                 const auto depth = slurp(b, size);
                 target.color = picture(target.width, target.height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, color.data());
                 target.depth = picture(target.width, target.height, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+                share = -1; first = second = {};
+            } else if (kind == "second") {
+                std::string a, b;
+                s >> a >> b;
+                const auto pixels = slurp(a, color.size()), depth = slurp(b, color.size());
+                second.color = picture(target.width, target.height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+                second.depth = picture(target.width, target.height, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+                for (auto* m : {second.view, second.projection}) for (int i = 0; i < 16; ++i) s >> m[i];
+                for (const GLenum key : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) { glBindTexture(GL_TEXTURE_2D, second.color); glTexParameteri(GL_TEXTURE_2D, key, GL_LINEAR); }
+            } else if (kind == "move") {
+                if (!first.color) {
+                    // The recorded picture becomes the surface, and the view is drawn into new textures.
+                    first.color = target.color; first.depth = target.depth;
+                    std::copy(camera.view.begin(), camera.view.end(), first.view); std::copy(camera.projection.begin(), camera.projection.end(), first.projection);
+                    glBindTexture(GL_TEXTURE_2D, first.color);
+                    for (const GLenum key : {GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER}) glTexParameteri(GL_TEXTURE_2D, key, GL_LINEAR);
+                    target.color = picture(target.width, target.height, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+                    target.depth = picture(target.width, target.height, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+                }
+                s >> share;
+                for (auto& v : camera.view) s >> v;
+                for (auto& v : camera.projection) s >> v;
             } else if (kind == "view") for (auto& v : camera.view) s >> v;
             else if (kind == "projection") for (auto& v : camera.projection) s >> v;
             else if (kind == "weather") { int k = 0; s >> k >> hour >> night_light; weather = weather_of(Kind(k)); }
