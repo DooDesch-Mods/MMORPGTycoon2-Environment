@@ -1,0 +1,58 @@
+mmoEffectPrototype
+{
+	element
+	{
+		mmoEffectElement
+		{
+			name "Cloud"
+			material "effect-electricsmoke";
+			lifetime 5 8;
+			size 16 24;
+			opacityAnim
+			{
+				0.0 0.0;
+				0.35 0.26;
+				0.65 0.26;
+				1.0 0.0;
+			}
+			color 0.90 0.93 0.97 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			customColorBrightness -0.08 0.08;
+			angle 0 360;
+			rotateSpeed -4 4;
+			speed 0;
+			offset 0 34 0;
+			immediateSpawn 16;
+			spawnPerSecond 3;
+			space "world";
+			spawnShape "disc";
+			shapeParam 30;
+		}
+		mmoEffectElement
+		{
+			name "Snow"
+			material "effect-env-snowflake";
+			lifetime 6 8;
+			speed 4 5;
+			size 0.10 0.18;
+			opacityAnim
+			{
+				0.0 0.0;
+				0.1 1.0;
+				0.9 1.0;
+				1.0 0.0;
+			}
+			useCustomColor true;
+			customColorFactor 1.0;
+			rotateSpeed -45 45;
+			offset 0 31 0;
+			spawnShape "disc";
+			shapeParam 36;
+			shapeVector 0 -1 0;
+			spawnPerSecond 130;
+			randomMotion 0.03;
+			space "world";
+		}
+	}
+}

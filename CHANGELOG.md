@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+### Added
+
+- Day and night with a moving sun, moonlight, and lamps and windows that shine at night.
+- Clear, cloudy, rain, thunderstorm, snow, fog and wind, with a setting for how often each one comes.
+- Wet ground, puddles, snow on the ground and shadows of clouds.
+- A window to choose the time of day and the weather, and to make rain clouds, thunderclouds, snow clouds and sunny spots.
+- Subscribers walk faster in rain and slower in snow, enjoy nice weather and look for company at night and in the rain.
+- An interface for other mods.

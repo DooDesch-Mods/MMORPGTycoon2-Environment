@@ -1,0 +1,30 @@
+mmoEffectPrototype
+{
+	element
+	{
+		mmoEffectElement
+		{
+			name "Motes"
+			material "effect-fireglow";
+			lifetime 4 7;
+			speed 0.5 1.5;
+			size 0.10 0.28;
+			opacityAnim
+			{
+				0.0 0.0;
+				0.5 0.9;
+				1.0 0.0;
+			}
+			color 1.0 0.86 0.45 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			offset 0 6 0;
+			spawnShape "box";
+			shapeVector 60 12 60;
+			immediateSpawn 40;
+			spawnPerSecond 22;
+			randomMotion 0.02;
+			space "world";
+		}
+	}
+}

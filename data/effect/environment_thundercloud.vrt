@@ -1,0 +1,83 @@
+mmoEffectPrototype
+{
+	element
+	{
+		mmoEffectElement
+		{
+			name "Cloud"
+			material "effect-electricsmoke";
+			lifetime 5 8;
+			size 18 27;
+			opacityAnim
+			{
+				0.0 0.0;
+				0.35 0.42;
+				0.65 0.42;
+				1.0 0.0;
+			}
+			color 0.38 0.41 0.50 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			customColorBrightness -0.08 0.08;
+			angle 0 360;
+			rotateSpeed -4 4;
+			speed 0;
+			offset 0 34 0;
+			immediateSpawn 16;
+			spawnPerSecond 4;
+			space "world";
+			spawnShape "disc";
+			shapeParam 30;
+		}
+		mmoEffectElement
+		{
+			name "Rain"
+			material "effect-airtrail";
+			trailMaterial "effect-airtrail";
+			lifetime 0.85;
+			speed 36;
+			size 0.04 0.07;
+			opacityAnim
+			{
+				0.0 0.35;
+			}
+			color 0.80 0.88 1.0 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			hasTrail true;
+			trailLifetime 0.12;
+			trailMinVertexDistance 0.01;
+			offset 0 32 0;
+			spawnShape "disc";
+			shapeParam 36;
+			shapeVector 0 -1 0;
+			spawnPerSecond 480;
+			acceleration 1 -12 0 2 -15 0;
+			space "world";
+		}
+		mmoEffectElement
+		{
+			name "Splashes"
+			material "effect-waterspray2";
+			lifetime 0.4 0.8;
+			speed 0;
+			size 0.15 0.35;
+			opacityAnim
+			{
+				0.0 0.25;
+			}
+			useCustomColor true;
+			customColorFactor 1.0;
+			angle -90;
+			offset 0 0.15 0;
+			spawnShape "terrain";
+			shapeParam 10;
+			shapeVector 60 0 60;
+			spawnPerSecond 90;
+			textureFramesX 3;
+			textureFramesY 4;
+			textureFramesCycle 1;
+			space "world";
+		}
+	}
+}

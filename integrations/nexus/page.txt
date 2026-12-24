@@ -1,0 +1,53 @@
+=== SUMMARY ===
+Day and night, seven kinds of weather, puddles, and lamps and windows that shine at night. Your subscribers react, and you can make your own rain clouds. Requires MT2 Mod Framework 0.8.0.
+
+=== DESCRIPTION ===
+[size=6][b]Environment[/b][/size]
+[size=4]Day and night, and weather you can steer.[/size]
+
+🛟 [b]Need help or found a bug?[/b] Get support at [url=https://support.doodesch.de/environment]support.doodesch.de/environment[/url].
+
+In your world it is always the same hour of the same day. With [b]Environment[/b], the sun sets, windows light up, and a thunderstorm sends your subscribers running.
+
+[size=5][b]What you get[/b][/size]
+[list]
+[*][b]Day and night.[/b] The sun moves across the sky. At night the moon takes over, and lamps and windows shine.[/*]
+[*][b]Seven kinds of weather.[/b] Clear, cloudy, rain, thunderstorm, snow, fog and wind change by themselves. You set how often each one comes.[/*]
+[*][b]Wet ground.[/b] Rain makes everything dark and shiny. Puddles grow and dry up again. Snow stays for a while.[/*]
+[*][b]Your own clouds.[/b] Put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.[/*]
+[*][b]A clear view from above.[/b] Clouds in the sky show only as shadows on the land. Your own clouds are thin enough to look through.[/*]
+[/list]
+
+[size=5][b]How subscribers react[/b][/size]
+[list]
+[*][b]Rain and thunderstorms:[/b] they walk faster, enjoy the scenery less and want company sooner.[/*]
+[*][b]Snow:[/b] they walk slower, but enjoy the scenery more.[/*]
+[*][b]Night:[/b] they want company sooner.[/*]
+[*][b]Sunny spot:[/b] they enjoy the scenery much more. Good for a dull corner of your world.[/*]
+[/list]
+Subscribers in buildings do not notice the weather.
+
+[size=5][b]Install[/b][/size]
+Needs MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64) and [url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.8.0 or later.
+
+[list=1]
+[*]Install MT2 Mod Framework.[/*]
+[*]Install the Environment ZIP with the [url=https://www.nexusmods.com/site/mods/2465]Vortex extension[/url]. By hand: put the folder [font=Courier New]doodesch.environment[/font] into [font=Courier New]mods[/font] in your Framework profile.[/*]
+[*]Start the game and load a world.[/*]
+[/list]
+
+[size=5][b]Choose time and weather[/b][/size]
+Open [b]Day and Weather[/b] from the list of mod windows. Jump to an hour or stop the time, choose a kind of weather, or make a cloud in the middle of your view.
+
+[size=5][b]Good to know[/b][/size]
+[list]
+[*]Length of the day, share of the night, brightness at night and every effect can be changed in the Mods window.[/*]
+[*]Light and sky start from what you have set for each region. The mod never changes those settings.[/*]
+[*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.[/*]
+[*]To remove it, close the game and delete the folder. Your world still loads.[/*]
+[/list]
+
+[size=5][b]Links[/b][/size]
+[url=https://github.com/DooDesch-Mods/MMORPGTycoon2-Environment]Source code[/url] - [url=https://mods.doodesch.de]Discord[/url]
+
+[size=2][color=#888888]Thanks to everyone who endorses, reports bugs or shares ideas. Tips toward server costs: [url=https://ko-fi.com/doodesch]ko-fi.com/doodesch[/url][/color][/size]

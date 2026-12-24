@@ -1,0 +1,77 @@
+mmoEffectPrototype
+{
+	duration 1.0;
+	element
+	{
+		mmoEffectElement
+		{
+			name "Bolt"
+			material "effect-electriclightning";
+			lifetime 0.28;
+			size 26 32;
+			opacityAnim
+			{
+				0.0 1.0;
+				0.3 0.3;
+				0.5 1.0;
+				1.0 0.0;
+			}
+			color 0.80 0.86 1.0 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			speed 0;
+			offset 0 16 0;
+			immediateSpawn 2;
+			textureFramesX 2;
+			textureFramesY 2;
+			textureFramesCycle 1;
+			renderShape "ball";
+			space "world";
+			spawnShape "point";
+		}
+		mmoEffectElement
+		{
+			name "Flash"
+			material "effect-electricflash";
+			lifetime 0.22;
+			size 12;
+			opacityAnim
+			{
+				0.0 1.0;
+				1.0 0.0;
+			}
+			color 0.70 0.76 1.0 1.0;
+			useCustomColor true;
+			customColorFactor 1.0;
+			offset 0 1 0;
+			immediateSpawn 1;
+			hasLight true;
+			lightRangeScale 3.0;
+			lightBrightnessScale 1.0;
+			space "world";
+			spawnShape "point";
+		}
+		mmoEffectElement
+		{
+			name "Sparks"
+			material "effect-firespark2";
+			lifetime 0.3 0.9;
+			speed 6 14;
+			size 0.1 0.3;
+			opacityAnim
+			{
+				0.0 1.0;
+				1.0 0.0;
+			}
+			useCustomColor true;
+			offset 0 0.5 0;
+			acceleration 0 -9 0 0 -9 0;
+			immediateSpawn 24;
+			renderShape "streak";
+			streakLength 5.0;
+			space "world";
+			spawnShape "sphere";
+			shapeParam 0.4;
+		}
+	}
+}
