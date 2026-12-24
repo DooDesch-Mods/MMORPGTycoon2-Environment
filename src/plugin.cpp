@@ -332,12 +332,16 @@ void update_clouds(void* shard, const View& view, float seconds) {
         }
         if (!row.effect) continue;
         game::at<game::Vec3>(row.effect, game::effect_position) = where;
-        // From above, the view goes through the cloud to the ground. From the ground, the cloud is dense.
+        // From above, the view goes through the cloud to the place that the player looks at. The closer the camera, the
+        // clearer. From the ground and at a distance, the cloud is dense.
         const float above = smooth(18, 60, view.position.y - where.y);
-        const float bright = mix(1, 0.42f, light.night);
+        const float camera_away = std::hypot(view.position.x - view.target.x, view.position.y - view.target.y, view.position.z - view.target.z);
+        const float beside = smooth(c.radius, c.radius * 2.2f, std::hypot(view.target.x - c.x, view.target.z - c.z));
+        const float seen = mix(mix(0.30f, 0.70f, smooth(120, 450, camera_away)), 0.85f, beside);
+        const Color shade = c.kind == Kind::Clear ? Color{1, 1, 1} : mix({1, 1, 1}, {0.36f, 0.40f, 0.56f}, light.night);
         auto* const tint = &game::at<float>(row.effect, game::effect_color);
-        tint[0] = tint[1] = tint[2] = c.kind == Kind::Clear ? 1 : bright;
-        tint[3] = c.strength() * mix(1, 0.38f, above);
+        tint[0] = shade.r; tint[1] = shade.g; tint[2] = shade.b;
+        tint[3] = c.strength() * mix(1, seen, above);
         if (c.kind == Kind::Storm && alive && (row.next_bolt -= seconds) < 0) {
             row.next_bolt = 2 + 5 * chance();
             const float turn = chance() * 6.283f, away = std::sqrt(chance()) * c.radius * 0.8f;
@@ -352,6 +356,24 @@ void update_clouds(void* shard, const View& view, float seconds) {
         game::call<void>(game::effect_remove, row.first, row.second);
         return true;
     });
+}
+
+// The game's own clouds are light grey at any hour. They would glow at night and lie as white smears over a storm.
+void tint_high_clouds(bool normal) {
+    void* const scene = game::single(game::scene);
+    void* const system = scene ? game::at<void*>(scene, game::scene_clouds) : nullptr;
+    if (!system || game::at<uintptr_t>(system, 0) != game::image + game::high_clouds_vtable) return;
+    auto* const list = game::at<char*>(system, game::high_cloud_list);
+    const auto count = game::at<uint64_t>(system, game::high_cloud_count);
+    if (!list || count > 500) return;
+    const float bad = std::max({weather.rain, weather.snow, weather.fog});
+    const Color shade = normal ? Color{1, 1, 1} : mix({0.12f, 0.15f, 0.24f}, {1, 1, 1}, light.daylight) * (1 - 0.85f * bad);
+    for (uint64_t i = 0; i < count; ++i) {
+        // The game picks a grey between 0.1 and 0.3 for each cloud.
+        const float grey = 0.1f + 0.2f * std::fmod(float(i) * 0.618f, 1.f);
+        auto* const color = &game::at<float>(list + i * game::high_cloud_size, game::high_cloud_color);
+        color[0] = grey * shade.r; color[1] = grey * shade.g; color[2] = grey * shade.b;
+    }
 }
 
 // The weather at one place, with the clouds of the player.
@@ -698,6 +720,7 @@ void MT2FW_CALL on_update(void*, const char*, size_t) {
         camera_ground = ground_height(view->target);
         advance(real_seconds);
         update_clouds(game::open_shard(), *view, passed);
+        tint_high_clouds(!settings.weather && !settings.day_night);
         redraw_region_light();
         publish(*view);
         update_visitors();
@@ -863,6 +886,7 @@ void release() {
         settings.visitors = false;
         update_visitors();
         end_clouds(false);
+        tint_high_clouds(true);
         restore_sky();
         if (void* const main = game::single(game::main)) game::at<uint8_t>(main, game::main_redraw_region_light) = 1;
     }

@@ -42,7 +42,7 @@ layout(std140, binding = 30) uniform MT2EnvironmentBlock
 constexpr const char* surface_glsl = R"glsl(
 #ifndef NONWORLD
 #define MT2ENV_SURFACE
-float mt2env_water = 0.0, mt2env_wet = 0.0;
+float mt2env_water = 0.0, mt2env_wet = 0.0, mt2env_near = 1.0;
 vec3 mt2env_normal = vec3(0.0, 0.0, 1.0);
 
 float mt2env_hash(vec2 p)
@@ -86,7 +86,9 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	for (int i = 0; i < count; i++)
 	{
 		vec4 spot = mt2env.spots[i], info = mt2env.spotInfo[i];
-		float inside = 1.0 - smoothstep(spot.z * 0.75, spot.z * 1.1, distance(worldPosition.xz, spot.xy));
+		vec2 from = worldPosition.xz - spot.xy;
+		// A frayed edge, because a cloud is no circle.
+		float inside = 1.0 - smoothstep(spot.z * 0.70, spot.z * 1.05, length(from) * (0.78 + 0.46 * mt2env_noise(from / spot.z * 2.8 + 3.7)));
 		wet = max(wet, inside * spot.w); pools = max(pools, inside * spot.w); rain = max(rain, inside * info.x * spot.w);
 		shadow = max(shadow, inside * info.x);
 		snow = max(snow, inside * info.y);
@@ -126,8 +128,10 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 #endif
 	mt2env_wet = clamp(max(wet * mix(0.55, 1.0, max(up, 0.0)), mt2env_water), 0.0, 1.0);
 	color *= mix(vec3(1.0), vec3(0.60, 0.62, 0.66), mt2env_wet);
-	specular = mix(specular, max(specular, mix(0.07, 0.16, mt2env_water)), mt2env_wet);
-	specRoughness = mix(specRoughness, mix(0.50, 0.10, mt2env_water), mt2env_wet);
+	// From far away, wet hills would shine like plastic. Only water keeps its shine.
+	mt2env_near = 1.0 - 0.85 * smoothstep(180.0, 600.0, length(cameraToFragment));
+	specular = mix(specular, max(specular, mix(0.07 * mt2env_near, 0.16, mt2env_water)), mt2env_wet);
+	specRoughness = mix(specRoughness, mix(mix(0.85, 0.50, mt2env_near), 0.10, mt2env_water), mt2env_wet);
 	color = mix(color, vec3(0.70, 0.77, 0.88), white);
 	roughness = mix(roughness, 0.9, white);
 #endif
@@ -138,7 +142,7 @@ void mt2env_mirror(inout vec3 result, vec3 V, float fogAmt)
 {
 	if (mt2env_wet < 0.01) return;
 	// Seen from above, real water shows little of the sky. Puddles show more, so that they read as water.
-	float amount = mt2env_wet * 0.30, least = 0.05;
+	float amount = mt2env_wet * 0.30 * mt2env_near, least = 0.05;
 #ifdef RADIANCE_FRAME
 	if (radiance.reflections.x <= 0.0)
 #endif

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3
+
+The new clouds have not been seen in a running game yet.
+
+### Changed
+
+- Rain, thunder and snow clouds look like clouds: round, shaded balls instead of a grey haze. They clear up above the place you look at.
+- The shadow of a cloud has a frayed edge.
+- The high clouds of the game get dark at night and vanish in bad weather.
+- Wet hills no longer shine from far away.
+
 ## 0.1.2
 
 ### Changed

@@ -14,10 +14,10 @@ def main():
     version = json.loads((ROOT / 'mod.json').read_text(encoding='utf-8'))['version']
     sources = {name: ROOT / name for name in FILES}
     sources['MT2Environment.dll'] = ROOT / 'build/package/doodesch.environment/MT2Environment.dll'
-    effects = {f'data/effect/{path.name}': path for path in sorted((ROOT / 'data/effect').glob('*.vrt'))}
-    if not effects:
-        raise SystemExit('error: missing data/effect')
-    sources.update(effects)
+    data = {path.relative_to(ROOT).as_posix(): path for path in sorted((ROOT / 'data').rglob('*')) if path.is_file()}
+    if not data:
+        raise SystemExit('error: missing data')
+    sources.update(data)
     missing = [name for name, source in sources.items() if not source.is_file()]
     if missing:
         raise SystemExit('error: missing ' + ', '.join(missing))

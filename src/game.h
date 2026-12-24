@@ -24,6 +24,7 @@ enum Function : uintptr_t {
     region_at = 0x32ea20,           // (map, position, 0)
     rotate = 0xa06140,              // (result, rotation, vector)
     ground_at = 0x32ec10,           // (map, position)
+    update_high_clouds = 0x2075c0,  // (cloud system, seconds), never called here, its content proves the layout of the clouds
     effect_load = 0x17e620, effect_manager = 0x50e7f0, effect_spawn = 0x189b90, effect_remove = 0x189cc0, effect_done = 0x188960,
 };
 struct Pin {
@@ -38,6 +39,7 @@ constexpr Pin pins[] = {
     {region_at, 123, "5f3f010882cb4b38f2edf07b3a4d57f879ad5619c89f471901883c4c548b5226"},
     {rotate, 339, "74093020512b2f1c2f2d6173d3ccdaf80b100aef9aa41a9b32c7560515553972"},
     {ground_at, 47, "9951307543ab6383ba615cd02bffcdf2b1413a66091378db2a5a5a1d474d7a1f"},
+    {update_high_clouds, 1870, "83e64885358c18cca2b51f736a63f2b10816e8965ecd5cc215f31310c1a71483"},
     {effect_load, 1885, "0867a853c3025567c7add0bf7dadb23bdc4f34faccd523aadab99db10f1ba88c"},
     {effect_manager, 119, "c49a300b456027b802e74a84b62b0ff87ec474488288e5269e09271f07a8c0f2"},
     {effect_spawn, 292, "9a4688ec0d6dfb6a8e391e3373964647d00bc141070002b8e75e6a303aeab2d0"},
@@ -56,7 +58,10 @@ constexpr size_t main_camera = 0x90, main_redraw_region_light = 0x439;
 constexpr size_t camera_rotation = 0x08, camera_position = 0x18, camera_edit = 0x128, camera_edit_weight = 0x130;
 constexpr size_t edit_focus = 0x98, weight_value = 0x08;
 constexpr size_t clock_day = 0x44, clock_seconds = 0x48, clock_milliseconds = 0x54, clock_speed = 0x58, clock_pause = 0x5c;
-constexpr size_t scene_sky = 0x148;
+constexpr size_t scene_sky = 0x148, scene_clouds = 0x140;
+// The clouds of the game drift 400 to 500 units above the ground and add their color to the picture below them.
+constexpr uintptr_t high_clouds_vtable = 0x1700cc0;
+constexpr size_t high_cloud_list = 0x90, high_cloud_count = 0x98, high_cloud_size = 64, high_cloud_color = 0x1c;
 
 constexpr size_t env_light = 0x90, env_fog = 0xa0, env_gradient = 0xfc, env_gradient_progress = 0x13c, env_gradient_before = 0x144;
 constexpr size_t env_mist_density = 0x474, env_mist_height = 0x478, env_mist_color = 0x47c;
