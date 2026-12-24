@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+### Fixed
+
+- In 0.3.0 the mod did not start in any world. Day, night, weather and clouds are back.
+
 ## 0.3.0
 
 ### Added
