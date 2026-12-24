@@ -394,7 +394,7 @@ rings::Set circles() {
     for (const auto& row : live_clouds) {
         if (row.cloud.leaving()) continue;
         const bool red = &row == marked;
-        set.add({row.cloud.x, row.cloud.z, row.cloud.radius, red ? Color{1.00f, 0.25f, 0.18f} : tone_of(row.cloud.kind), red ? 1.f : 0.45f, red ? 0.4f : 0.f, 0});
+        set.add({row.cloud.x, row.cloud.z, row.cloud.radius, red ? Color{1.00f, 0.25f, 0.18f} : tone_of(row.cloud.kind), red ? 1.f : 0.75f, red ? 0.4f : 0.f, 0});
     }
     if (placing && aim) set.add({aim->x, aim->z, cloud_radius, tone_of(tool_kind), 1, 0.35f, 1});
     return set;

@@ -45,7 +45,7 @@ void main()
 	{
 		vec4 at = c[4 + i * 2], tone = c[5 + i * 2];
 		vec2 from = place - at.xy;
-		float away = length(from), wide = max(0.55, pixel * 1.6), edge = away - at.z;
+		float away = length(from), wide = max(0.7, pixel * 2.4), edge = away - at.z;
 		if (edge > wide * 6.0) continue;
 		float line = 1.0 - smoothstep(wide * 0.5, wide * 0.5 + pixel * 1.5 + 0.05, abs(edge));
 		float dashes = fract(at.w), share = floor(at.w) / 255.0;
@@ -58,6 +58,10 @@ void main()
 		float inside = edge < 0.0 ? 1.0 : 0.0;
 		float glow = exp(-abs(edge) / (wide * 2.5)) * 0.35 + inside * exp(edge / (at.z * 0.22)) * 0.30;
 		float a = clamp(line * tone.a + (glow * tone.a + inside * 0.35) * share, 0.0, 1.0);
+		// A thin dark rim keeps the line visible on bright grass and sand.
+		float rim = (1.0 - smoothstep(wide * 0.5, wide * 1.3 + pixel, abs(edge))) * 0.45 * tone.a;
+		light *= 1.0 - rim;
+		cover = mix(cover, 1.0, rim);
 		light = mix(light, tone.rgb, a);
 		cover = mix(cover, 1.0, a);
 	}
