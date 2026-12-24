@@ -1,8 +1,0 @@
-Material {
-	mode normal
-	culling none
-	zread true
-	zwrite false
-	texture "effect/environment_puff.png"
-	flags 1
-}

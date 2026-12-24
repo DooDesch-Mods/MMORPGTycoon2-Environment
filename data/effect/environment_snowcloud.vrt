@@ -4,60 +4,6 @@ mmoEffectPrototype
 	{
 		mmoEffectElement
 		{
-			name "Cloud"
-			material "environment_puff";
-			lifetime 14 18;
-			size 26 36;
-			opacityAnim
-			{
-				0.0 0.0;
-				0.15 0.95;
-				0.80 0.95;
-				1.0 0.0;
-			}
-			color 0.84 0.88 0.95 1.0;
-			useCustomColor true;
-			customColorFactor 1.0;
-			customColorBrightness -0.04 0.04;
-			angle -12 12;
-			rotateSpeed -0.6 0.6;
-			speed 0;
-			offset 0 34 0;
-			immediateSpawn 12;
-			spawnPerSecond 0.75;
-			space "world";
-			spawnShape "disc";
-			shapeParam 28;
-		}
-		mmoEffectElement
-		{
-			name "Top"
-			material "environment_puff";
-			lifetime 14 18;
-			size 24 32;
-			opacityAnim
-			{
-				0.0 0.0;
-				0.15 0.95;
-				0.80 0.95;
-				1.0 0.0;
-			}
-			color 1.0 1.0 1.0 1.0;
-			useCustomColor true;
-			customColorFactor 1.0;
-			customColorBrightness -0.04 0.04;
-			angle -12 12;
-			rotateSpeed -0.6 0.6;
-			speed 0;
-			offset 0 43 0;
-			immediateSpawn 6;
-			spawnPerSecond 0.375;
-			space "world";
-			spawnShape "disc";
-			shapeParam 15;
-		}
-		mmoEffectElement
-		{
 			name "Snow"
 			material "effect-env-snowflake";
 			lifetime 6 8;

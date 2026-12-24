@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+The new clouds were drawn over pictures of the game, but not in a running game yet.
+
+### Added
+
+- Real clouds in the sky. They have depth, soft edges, a bright side and a dark side, and they slowly change their shape. They turn red at sunset and blue at night, and lightning lights them from the inside.
+- The clouds open above the place you look at. They vanish while the camera is at their height.
+- Settings for how many clouds are in the sky and for their quality. Automatic quality gets simpler on a slow graphics card.
+
+### Changed
+
+- Your own rain clouds, thunderclouds and snow clouds are drawn the same way.
+- The shadow of a cloud lies where the sun throws it.
+- The high clouds of the game are hidden while the new ones are on.
+
 ## 0.1.3
 
 The new clouds have not been seen in a running game yet.

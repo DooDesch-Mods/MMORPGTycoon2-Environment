@@ -39,12 +39,8 @@ layout(std140, binding = 30) uniform MT2EnvironmentBlock
 } mt2env;
 )glsl";
 
-constexpr const char* surface_glsl = R"glsl(
-#ifndef NONWORLD
-#define MT2ENV_SURFACE
-float mt2env_water = 0.0, mt2env_wet = 0.0, mt2env_near = 1.0;
-vec3 mt2env_normal = vec3(0.0, 0.0, 1.0);
-
+// Where clouds are, 0 to 1. The shadows on the ground and the clouds in the sky read the same field.
+constexpr const char* field_glsl = R"glsl(
 float mt2env_hash(vec2 p)
 {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -58,14 +54,21 @@ float mt2env_noise(vec2 p)
 	return mix(mix(mt2env_hash(i), mt2env_hash(i + vec2(1.0, 0.0)), f.x),
 		mix(mt2env_hash(i + vec2(0.0, 1.0)), mt2env_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float mt2env_clouds(vec2 p)
+float mt2env_field(vec2 p, float cover)
 {
-	if (mt2env.clouds.x * mt2env.clouds.y < 0.01) return 0.0;
-	p = (p + mt2env.clouds.zw) / 150.0;
+	p /= 150.0;
 	float n = mt2env_noise(p) * 0.6 + mt2env_noise(p * 2.3 + 7.1) * 0.28 + mt2env_noise(p * 5.1 + 3.7) * 0.12;
-	float edge = mix(0.78, 0.10, mt2env.clouds.x);
-	return smoothstep(edge, edge + 0.22, n) * mt2env.clouds.y * 0.62;
+	float edge = mix(0.78, 0.10, cover);
+	return smoothstep(edge, edge + 0.22, n);
 }
+)glsl";
+
+constexpr const char* surface_glsl = R"glsl(
+#ifndef NONWORLD
+#define MT2ENV_SURFACE
+float mt2env_water = 0.0, mt2env_wet = 0.0, mt2env_near = 1.0;
+vec3 mt2env_normal = vec3(0.0, 0.0, 1.0);
+
 // Rings of rain drops, one drop at a time in each cell.
 vec2 mt2env_ring(vec2 p, float seconds)
 {
@@ -81,7 +84,7 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	vec3 vertical = worldToView[1].xyz;
 	float up = dot(N, vertical);
 	float wet = mt2env.ground.x, pools = mt2env.ground.y, snow = mt2env.ground.z, rain = mt2env.glow.y, sunny = 0.0;
-	float shadow = mt2env_clouds(worldPosition.xz);
+	float shadow = mt2env.clouds.y < 0.01 ? 0.0 : mt2env_field(worldPosition.xz + mt2env.clouds.zw, mt2env.clouds.x) * mt2env.clouds.y * 0.62;
 	int count = int(mt2env.glow.z);
 	for (int i = 0; i < count; i++)
 	{
@@ -229,7 +232,7 @@ inline bool change(std::string& text) {
     if (terrain) helpers += "\n#define MT2ENV_TERRAIN\n";
     if (next.find("uniform float rezAlpha;") != std::string::npos) helpers += "\n#define MT2ENV_LIQUID\n";
     if (next.find("uniform vec4 colorSlot[8];") != std::string::npos) helpers += "\n#define MT2ENV_BODY\n";
-    next.insert(next.rfind(function, next.find(start)), helpers + surface_glsl);
+    next.insert(next.rfind(function, next.find(start)), helpers + "\n#ifndef NONWORLD\n" + field_glsl + "#endif\n" + surface_glsl);
     next.replace(next.find(lamp), lamp.size(), "lightColor *= mt2env.ambient.w;");
     constexpr std::string_view window = "float nowGlow = (glow?1.0:0.0) + clamp( length(linearColor.rgb)/200.0, 0.0, 0.1 );";
     if (const auto at = single(next, window); at != std::string::npos && next.find("finalFogColor") != std::string::npos && next.find("vec4 color = frontColor;") != std::string::npos)

@@ -4,15 +4,16 @@ Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your su
 
 > 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/environment](https://support.doodesch.de/environment).
 
-> This is an early version. The new clouds of 0.1.3, the needs of subscribers and co-op have not been tested in the game yet. Keep a copy of a save you care about.
+> This is an early version. The new clouds of 0.2.0, the needs of subscribers and co-op have not been tested in the game yet. Keep a copy of a save you care about.
 
 ## What it does
 
 - The sun rises, moves and sets. At night the moon takes over, and lamps, glowing things and the windows of houses shine.
 - Seven kinds of weather change by themselves: clear, cloudy, rain, thunderstorm, snow, fog and wind.
 - Rain makes the ground dark and shiny. Puddles grow in it and dry up later. Snow stays on the ground for a while.
-- Clouds show as shadows on the land. No cloud layer lies between the camera and your world.
-- You make your own clouds: a rain cloud, a thundercloud, a snow cloud or a sunny spot. Seen from above, they are thin enough to look through.
+- Clouds with depth and soft edges drift over your world and throw shadows. They take the colors of the hour, and lightning lights them from the inside.
+- The clouds open above the place you look at, so you can always see what you build.
+- You make your own clouds: a rain cloud, a thundercloud, a snow cloud or a sunny spot. Seen from above, you can look through them.
 
 Light and sky start from what you have set for each region. The mod never changes those settings.
 
@@ -61,6 +62,8 @@ Change them in the in-game Mods window. They apply at once.
 | Weather | on | |
 | Minutes until the weather changes | 6 | At normal game speed |
 | How often: each kind of weather | | 0 turns a kind off |
+| Clouds in the sky | 1 | 0 is none |
+| Quality of clouds | Automatic | High, Fast, or Automatic, which gets simpler on a slow graphics card |
 | Shadows of clouds | on | |
 | Wet ground, puddles and snow on the ground | on | |
 | Flashes of lightning | on | Off also stops lightning in the weather. Thunderclouds of your own keep their bolts |
@@ -70,6 +73,17 @@ Change them in the in-game Mods window. They apply at once.
 ## Co-op
 
 Time and weather are only a picture in a co-op session. Subscribers do not react, and what you choose in the window is seen by you alone.
+
+## What the clouds cost
+
+Measured at 1920x1080 without the game, on the time the graphics card needs for one picture:
+
+| | GeForce RTX 3070 Laptop | Radeon graphics in the processor |
+| --- | --- | --- |
+| Clear sky | 0.3 to 0.8 ms | 2 to 3 ms |
+| Thunderstorm, High | 1.0 to 1.9 ms | 13 ms |
+| Thunderstorm, Automatic | 0.6 to 1.9 ms | 4 to 5 ms |
+| Eight large clouds of your own in one spot, High | 3 to 8 ms | 29 to 32 ms |
 
 ## For other mods
 

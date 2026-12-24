@@ -10,8 +10,9 @@ In your world it is always the same hour of the same day. With [b]Environment[/b
 [*][b]Day and night.[/b] The sun moves across the sky. At night the moon takes over, and lamps and windows shine.[/*]
 [*][b]Seven kinds of weather.[/b] Clear, cloudy, rain, thunderstorm, snow, fog and wind change by themselves. You set how often each one comes.[/*]
 [*][b]Wet ground.[/b] Rain makes everything dark and shiny. Puddles grow and dry up again. Snow stays for a while.[/*]
+[*][b]Real clouds.[/b] They have depth and soft edges, turn red at sunset, and light up when lightning strikes.[/*]
 [*][b]Your own clouds.[/b] Put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.[/*]
-[*][b]A clear view from above.[/b] Clouds in the sky show only as shadows on the land. Your own clouds are thin enough to look through.[/*]
+[*][b]A clear view from above.[/b] The clouds open above the place you look at, so you always see what you build.[/*]
 [/list]
 
 [size=5][b]How subscribers react[/b][/size]

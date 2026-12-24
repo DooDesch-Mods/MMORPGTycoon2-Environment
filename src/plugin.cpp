@@ -24,7 +24,8 @@ constexpr float sky_day[2][3] = {{0.20f, 0.48f, 1.05f}, {1.05f, 1.15f, 1.25f}};
 
 struct Settings {
     bool day_night = true, weather = true, shadows = true, wet = true, lamps = true, flashes = true, visitors = true, messages = true;
-    float day_minutes = 24, night_share = 0.35f, night_light = 1, weather_minutes = 6;
+    clouds::Quality cloud_quality = clouds::Quality::Automatic;
+    float day_minutes = 24, night_share = 0.35f, night_light = 1, weather_minutes = 6, sky = 1;
     std::array<float, kinds> frequency{};
     bool operator==(const Settings&) const = default;
 };
@@ -45,6 +46,7 @@ struct LiveCloud {
     void* effect = nullptr;
     float wet = 0;       // stays behind on the ground
     float next_bolt = 0;
+    float seed = 0, seen = 1, bolt_age = 10;
     uint64_t gone = 0;   // time at which the effect was told to stop
 };
 struct Command {
@@ -69,11 +71,12 @@ Kind kind = Kind::Clear;
 Weather weather;
 Light light;
 Ground ground;
-std::vector<LiveCloud> clouds;
+std::vector<LiveCloud> live_clouds;
 std::vector<std::pair<void*, void*>> old_effects;
 game::EffectFile rain_file, falling_file, storm_file, snow_file, sun_file, bolt_file;
 Color drawn_sun{1, 1, 1}, drawn_ambient{1, 1, 1};
-float camera_ground = 0;
+float camera_ground = 0, flash_place = 0;
+std::array<float, 3> sun_way{0.35f, 0.9f, 0.2f};  // to the sun or the moon, as the game draws it
 void* lit_environment = nullptr;  // the manager whose sky this mod has changed
 
 // The visitors are read in small parts.
@@ -134,6 +137,8 @@ void define_settings() {
     check("weather", "Weather");
     number("weather_minutes", 6, 1, 60, "Minutes until the weather changes");
     for (size_t i = 0; i < kinds; ++i) number(std::string("often_") + frequencies[i].first, frequencies[i].second, 0, 5, std::string("How often: ") + kind_names[i]);
+    number("sky", 1, 0, 1, "Clouds in the sky, 0 is none");
+    define("cloud_quality", {{"type", "string"}, {"default", "Automatic"}, {"options", {"Automatic", "High", "Fast"}}, {"label", "Quality of clouds"}});
     check("shadows", "Shadows of clouds");
     check("wet", "Wet ground, puddles and snow on the ground");
     check("flashes", "Flashes of lightning");
@@ -146,6 +151,9 @@ void read_settings() {
     s.day_night = get("day_night"); s.weather = get("weather"); s.shadows = get("shadows"); s.wet = get("wet"); s.lamps = get("lamps");
     s.flashes = get("flashes"); s.visitors = get("visitors"); s.messages = get("messages");
     s.day_minutes = get("day_minutes"); s.night_share = get("night_share"); s.night_light = get("night_light"); s.weather_minutes = get("weather_minutes");
+    s.sky = get("sky");
+    const auto quality = get("cloud_quality").get<std::string>();
+    s.cloud_quality = quality == "High" ? clouds::Quality::High : quality == "Fast" ? clouds::Quality::Fast : clouds::Quality::Automatic;
     for (size_t i = 0; i < kinds; ++i) s.frequency[i] = get(std::string("often_") + frequencies[i].first);
     settings = s;
 }
@@ -271,11 +279,12 @@ float chance() {
 }
 void add_cloud(Kind what, float x, float z, float radius, float seconds) {
     if (what != Kind::Rain && what != Kind::Storm && what != Kind::Snow) what = Kind::Clear;
-    if (clouds.size() >= size_t(max_spots)) clouds.front().cloud.age = std::max(clouds.front().cloud.age, clouds.front().cloud.life);
+    if (live_clouds.size() >= size_t(max_spots)) live_clouds.front().cloud.age = std::max(live_clouds.front().cloud.age, live_clouds.front().cloud.life);
     LiveCloud next;
     next.cloud = {what, x, z, std::clamp(radius, 15.f, 120.f), 0, std::clamp(seconds, 5.f, 600.f)};
     next.next_bolt = 3;
-    clouds.push_back(next);
+    next.seed = chance() * 6.283f;
+    live_clouds.push_back(next);
     log("info", std::string(what == Kind::Clear ? "Sunny spot" : kind_names[size_t(what)]) + " over " + std::to_string(int(x)) + ", " + std::to_string(int(z)));
 }
 // The game's own rain falls close to the camera and is hard to see from above. This one falls around the place in view.
@@ -302,17 +311,17 @@ void update_rain(void* shard, const View& view) {
 void end_clouds(bool world_gone) {
     if (world_gone) falling = {};
     else end_rain();
-    for (auto& row : clouds) {
+    for (auto& row : live_clouds) {
         if (row.effect && !world_gone) {
             stop(row.effect);
             old_effects.emplace_back(row.manager, row.effect);
         }
     }
-    clouds.clear();
+    live_clouds.clear();
     if (world_gone) old_effects.clear();  // the game has removed them with the world
 }
 void update_clouds(void* shard, const View& view, float seconds) {
-    for (auto& row : clouds) {
+    for (auto& row : live_clouds) {
         auto& c = row.cloud;
         c.age += seconds;
         const bool alive = c.age < c.life;
@@ -337,20 +346,22 @@ void update_clouds(void* shard, const View& view, float seconds) {
         const float above = smooth(18, 60, view.position.y - where.y);
         const float camera_away = std::hypot(view.position.x - view.target.x, view.position.y - view.target.y, view.position.z - view.target.z);
         const float beside = smooth(c.radius, c.radius * 2.2f, std::hypot(view.target.x - c.x, view.target.z - c.z));
-        const float seen = mix(mix(0.30f, 0.70f, smooth(120, 450, camera_away)), 0.85f, beside);
+        row.seen = mix(1, mix(mix(0.38f, 0.80f, smooth(120, 450, camera_away)), 1, beside), above);
+        row.bolt_age += seconds;
         const Color shade = c.kind == Kind::Clear ? Color{1, 1, 1} : mix({1, 1, 1}, {0.36f, 0.40f, 0.56f}, light.night);
         auto* const tint = &game::at<float>(row.effect, game::effect_color);
         tint[0] = shade.r; tint[1] = shade.g; tint[2] = shade.b;
-        tint[3] = c.strength() * mix(1, seen, above);
+        tint[3] = c.strength() * mix(1, 0.75f, above);
         if (c.kind == Kind::Storm && alive && (row.next_bolt -= seconds) < 0) {
             row.next_bolt = 2 + 5 * chance();
+            row.bolt_age = 0;
             const float turn = chance() * 6.283f, away = std::sqrt(chance()) * c.radius * 0.8f;
             strike(shard, c.x + std::cos(turn) * away, c.z + std::sin(turn) * away);
             if (settings.flashes && std::hypot(view.target.x - c.x, view.target.z - c.z) < 250) flash_age = 0;
         }
     }
     update_rain(shard, view);
-    std::erase_if(clouds, [](const LiveCloud& row) { return row.cloud.age >= row.cloud.life && row.wet <= 0 && !row.effect; });
+    std::erase_if(live_clouds, [](const LiveCloud& row) { return row.cloud.age >= row.cloud.life && row.wet <= 0 && !row.effect; });
     std::erase_if(old_effects, [](const auto& row) {
         if (!game::call<bool>(game::effect_done, row.second)) return false;
         game::call<void>(game::effect_remove, row.first, row.second);
@@ -359,6 +370,7 @@ void update_clouds(void* shard, const View& view, float seconds) {
 }
 
 // The game's own clouds are light grey at any hour. They would glow at night and lie as white smears over a storm.
+// They hide behind the clouds of this mod.
 void tint_high_clouds(bool normal) {
     void* const scene = game::single(game::scene);
     void* const system = scene ? game::at<void*>(scene, game::scene_clouds) : nullptr;
@@ -367,7 +379,7 @@ void tint_high_clouds(bool normal) {
     const auto count = game::at<uint64_t>(system, game::high_cloud_count);
     if (!list || count > 500) return;
     const float bad = std::max({weather.rain, weather.snow, weather.fog});
-    const Color shade = normal ? Color{1, 1, 1} : mix({0.12f, 0.15f, 0.24f}, {1, 1, 1}, light.daylight) * (1 - 0.85f * bad);
+    const Color shade = normal ? Color{1, 1, 1} : mix({0.12f, 0.15f, 0.24f}, {1, 1, 1}, light.daylight) * (1 - 0.85f * bad) * (settings.weather && settings.sky > 0 ? 0.f : 1.f);
     for (uint64_t i = 0; i < count; ++i) {
         // The game picks a grey between 0.1 and 0.3 for each cloud.
         const float grey = 0.1f + 0.2f * std::fmod(float(i) * 0.618f, 1.f);
@@ -379,7 +391,7 @@ void tint_high_clouds(bool normal) {
 // The weather at one place, with the clouds of the player.
 Weather weather_at(float x, float z, bool* sunny = nullptr) {
     Weather w = weather;
-    for (const auto& row : clouds) {
+    for (const auto& row : live_clouds) {
         const float inside = row.cloud.at(x, z);
         if (inside <= 0) continue;
         switch (row.cloud.kind) {
@@ -427,6 +439,9 @@ void change_light(void* environment) {
             const auto now = direction_at(hour, direction);
             for (int i = 0; i < 3; ++i) direction[i] = now[size_t(i)];
         }
+        const auto* const way = &game::at<float>(lamp, game::light_direction);
+        const float length = std::max(std::hypot(way[0], way[1], way[2]), 0.001f);
+        for (int i = 0; i < 3; ++i) sun_way[size_t(i)] = way[i] / length;
     }
     const float bright = flash * 0.55f;
     if (void* const fog = game::at<void*>(environment, game::env_fog)) {
@@ -619,14 +634,16 @@ void publish(const View& view) {
         if (settings.wet) { b.ground[0] = ground.wet; b.ground[1] = ground.puddles; b.ground[2] = ground.snow; }
         b.ground[3] = float(std::fmod(animation, 3600.0));
         if (settings.shadows) { b.clouds[0] = weather.cover; b.clouds[1] = weather.density * (1 - light.night * 0.6f); }
-        b.clouds[2] = drift_x; b.clouds[3] = drift_z;
+        // The shadow of a cloud in the sky lies where the sun throws it.
+        const float slope = settings.sky > 0 ? (clouds::layer_base + 20) / std::max(sun_way[1], 0.5f) : 0;
+        b.clouds[2] = drift_x + sun_way[0] * slope; b.clouds[3] = drift_z + sun_way[2] * slope;
         // The scale of the state is that of the scene before the sky mirrors in it. A mirror shows a little less.
         for (int k = 0; k < 3; ++k) { b.sky_top[k] = std::min(s.sky_top[k] * 0.8f, 1.f); b.sky_horizon[k] = std::min(s.sky_horizon[k] * 0.8f, 1.f); }
         b.sky_horizon[3] = shine < 0 ? 0 : smooth(0.25f, 0.8f, shine);
         b.glow[0] = shine < 0 ? 1 : mix(0.6f, 2.8f, shine);
         b.glow[1] = weather.rain;
         int count = 0;
-        for (const auto& row : clouds) {
+        for (const auto& row : live_clouds) {
             if (count >= max_spots) break;
             const auto& c = row.cloud;
             if (std::hypot(c.x - view.target.x, c.z - view.target.z) > 3000) continue;
@@ -644,6 +661,37 @@ void publish(const View& view) {
     const std::lock_guard lock(shared_gate);
     shared_state = s;
     shared_block = b;
+}
+void show_clouds(const View& view) {
+    clouds::Scene s;
+    s.visible = game::open_shard() != nullptr;
+    if (s.visible) {
+        clouds::look(s, light, weather, flash);
+        s.seconds = float(std::fmod(animation, 100000.0));
+        s.flash_place = flash_place;
+        s.sun = sun_way;
+        s.target = {view.target.x, view.target.y, view.target.z};
+        s.layer_strength = settings.weather && settings.sky > 0 ? 1.f : 0.f;
+        s.cover = weather.cover * settings.sky;
+        s.drift_x = drift_x; s.drift_z = drift_z;
+        s.quality = settings.cloud_quality;
+        for (const auto& row : live_clouds) {
+            const auto& c = row.cloud;
+            if (c.kind == Kind::Clear || c.age >= c.life || s.bodies >= max_spots) continue;
+            const float spark = settings.flashes && c.kind == Kind::Storm ? std::exp(-row.bolt_age * 7) : 0;
+            s.body[size_t(s.bodies++)] = clouds::body_of(c.kind, c.x, ground_height({c.x, 0, c.z}), c.z, c.radius, c.strength() * row.seen, row.seed, spark);
+        }
+    }
+    graphics::show(s);
+    if (graphics::talks.exchange(false)) {
+        std::string ready, failed;
+        {
+            const std::lock_guard lock(graphics::shared.gate);
+            ready.swap(graphics::shared.ready); failed.swap(graphics::shared.failure);
+        }
+        if (!ready.empty()) log("info", ready);
+        if (!failed.empty()) log("error", "No clouds in the picture: " + failed);
+    }
 }
 void advance(float real_seconds) {
     const double now = game::world_seconds();
@@ -674,6 +722,7 @@ void advance(float real_seconds) {
     if (weather.storm > 0.5f && settings.flashes && passed > 0 && (next_flash -= real_seconds) < 0) {
         next_flash = 5 + 14 * chance();
         flash_age = 0;
+        flash_place = chance();
         if (const auto view = read_view()) strike(game::open_shard(), view->target.x + (chance() - 0.5f) * 260, view->target.z + (chance() - 0.5f) * 260);
     }
     flash = settings.flashes ? std::exp(-flash_age * 14) + (flash_age > 0.16f ? 0.7f * std::exp(-(flash_age - 0.16f) * 7) : 0) : 0;
@@ -723,6 +772,7 @@ void MT2FW_CALL on_update(void*, const char*, size_t) {
         tint_high_clouds(!settings.weather && !settings.day_night);
         redraw_region_light();
         publish(*view);
+        show_clouds(*view);
         update_visitors();
         static unsigned told = 0;
         if (const unsigned missed = graphics::missed; missed != told) {
@@ -779,7 +829,7 @@ Json window_content() {
     c.push_back(label("It appears in the middle of your view and drifts with the wind for 90 seconds.", "muted"));
     c.push_back(row_of({button("cloud:2", "Rain cloud", false, !effects_ready), button("cloud:3", "Thundercloud", false, !effects_ready),
                         button("cloud:4", "Snow cloud", false, !effects_ready), button("cloud:0", "Sunny spot", false, !effects_ready)}));
-    c.push_back(row_of({button("clouds_off", "Remove all", false, clouds.empty())}));
+    c.push_back(row_of({button("clouds_off", "Remove all", false, live_clouds.empty())}));
     c.push_back({{"type", "separator"}});
     c.push_back(label("Visitors", "heading"));
     if (blocked) c.push_back(label("In co-op, time and weather are only a picture, and what you choose here is seen by you alone.", "muted"));
@@ -794,7 +844,7 @@ Json window_content() {
 void click(const std::string& id) {
     if (id == "time") return choice.hold ? let_time_run() : set_hour(hour, true);
     if (id == "clouds_off") {
-        for (auto& row : clouds) row.cloud.age = std::max(row.cloud.age, row.cloud.life);
+        for (auto& row : live_clouds) row.cloud.age = std::max(row.cloud.age, row.cloud.life);
         return;
     }
     const auto split = id.find(':');
@@ -847,6 +897,7 @@ void close_world() {
     shared_world = false;
     lit_environment = nullptr;
     end_clouds(true);
+    if (!graphics::uninstall_clouds()) log("warn", "Another mod uses glClear or glUseProgram. This mod stays in front of it");
     visitor_cursor = 0;
     counted = counting = {};
     visitors_changed = false;
@@ -868,6 +919,11 @@ void MT2FW_CALL on_world_ready(void*, const char*, size_t) {
             load_effects();
         } catch (const std::exception& error) {
             log("error", std::string("No clouds to make: ") + error.what());
+        }
+        try {
+            graphics::install_clouds();
+        } catch (const std::exception& error) {
+            log("error", std::string("No clouds in the picture: ") + error.what());
         }
         next_check = 0;
         world_open = true;
