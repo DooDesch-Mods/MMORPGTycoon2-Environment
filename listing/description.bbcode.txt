@@ -27,7 +27,7 @@ Subscribers in buildings do not notice the weather.
 [size=5][b]Requirements[/b][/size]
 [list]
 [*]MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64)
-[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.8.0 or newer
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.9.0 or newer
 [*]A graphics driver with OpenGL 4.2
 [/list]
 

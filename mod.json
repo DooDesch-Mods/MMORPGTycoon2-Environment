@@ -3,7 +3,7 @@
   "name": "Environment",
   "description": "Day and night, weather you can steer, wet ground and lit windows. Visitors react to all of it.",
   "version": "0.3.0",
-  "api_version": "1.5.0",
+  "api_version": "1.6.0",
   "type": "native",
   "entry": "MT2Environment.dll",
   "capabilities": ["world.read", "camera", "ui"],

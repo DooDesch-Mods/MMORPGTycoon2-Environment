@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Needs MT2 Mod Framework 0.9.0 or later.
 - The window for time and weather looks like the windows of the game.
 - Clouds you remove fade away instead of vanishing at once.
 - When you make a ninth cloud, the oldest one fades away.

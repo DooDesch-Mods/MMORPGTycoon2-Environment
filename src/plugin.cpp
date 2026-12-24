@@ -56,7 +56,6 @@ struct Command {
     enum class What { Weather, Hour, Cloud, Remove } what;
     int kind = 0;
     float a = 0, b = 0, c = 0, d = 0;
-    bool by_hand = false;
 };
 
 const MT2FW_Host* host = nullptr;
@@ -310,15 +309,10 @@ int32_t ask(Command command) {
     commands.push_back(command);
     return 1;
 }
-void sound(game::Sound which) {
-    static bool told = false;
-    if (!game::play(which) && !std::exchange(told, true)) log("warn", "The game's sounds are not where this mod expects them");
-}
 void remove_cloud(int id) {
     for (auto& row : live_clouds)
         if (row.id == id && !row.cloud.leaving()) {
             row.cloud.end();
-            sound(game::Sound::Remove);
             return log("info", "Cloud " + std::to_string(id) + " removed");
         }
     log("info", "Cloud " + std::to_string(id) + " is already gone");
@@ -350,7 +344,7 @@ void MT2FW_CALL on_tool(void*, const char* data, size_t length) {
                 if (event["choice"] == row.id) tool_kind = row.kind;
         if (action == "selected") tool_held = true;
         else if (action == "put_away") tool_held = false;
-        else if (action == "click" && game::open_shard()) ask({Command::What::Cloud, int(tool_kind), event.at("x").get<float>(), event.at("z").get<float>(), cloud_radius, cloud_seconds, true});
+        else if (action == "click" && game::open_shard()) ask({Command::What::Cloud, int(tool_kind), event.at("x").get<float>(), event.at("z").get<float>(), cloud_radius, cloud_seconds});
         else if (action == "remove") ask({Command::What::Remove, std::stoi(event.at("thing").get<std::string>())});
     } catch (const std::exception& error) {
         failure(std::string("Build bar: ") + error.what());
@@ -718,10 +712,7 @@ void take_commands() {
         if (c.what == Command::What::Weather) set_weather(c.kind < 0 ? std::nullopt : std::optional(Kind(c.kind)), c.a);
         else if (c.what == Command::What::Hour) set_hour(c.a, c.b != 0);
         else if (c.what == Command::What::Remove) remove_cloud(c.kind);
-        else {
-            add_cloud(Kind(c.kind), c.a, c.b, c.c, c.d);
-            if (c.by_hand) sound(game::Sound::Place);
-        }
+        else add_cloud(Kind(c.kind), c.a, c.b, c.c, c.d);
     }
 }
 void choose_weather(bool at_once) {

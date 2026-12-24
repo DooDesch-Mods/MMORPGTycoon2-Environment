@@ -43,7 +43,7 @@ Your choice is saved with the world.
 
 ## Install
 
-Requires Windows x64, MMORPG Tycoon 2 build 26719430 on Steam, [MT2 Mod Framework](https://www.nexusmods.com/mmorpgtycoon2/mods/25) 0.8.0 or later and a graphics driver with OpenGL 4.2.
+Requires Windows x64, MMORPG Tycoon 2 build 26719430 on Steam, [MT2 Mod Framework](https://www.nexusmods.com/mmorpgtycoon2/mods/25) 0.9.0 or later and a graphics driver with OpenGL 4.2.
 
 1. Install MT2 Mod Framework.
 2. Install the Environment ZIP with the [Vortex extension](https://www.nexusmods.com/site/mods/2465), or put the folder `doodesch.environment` into `mods` in your Framework profile.

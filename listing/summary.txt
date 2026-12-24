@@ -1,1 +1,1 @@
-Day and night, seven kinds of weather, puddles, and lamps that shine at night. Your subscribers react, and you can make your own rain clouds. Needs MT2 Mod Framework 0.8.0.
+Day and night, seven kinds of weather, puddles, and lamps that shine at night. Your subscribers react, and you can make your own rain clouds. Needs MT2 Mod Framework 0.9.0.
