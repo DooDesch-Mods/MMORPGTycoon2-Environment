@@ -1,6 +1,7 @@
 // The way to the graphics driver: changes shaders on their way to it and keeps the uniform block they read.
 #pragma once
 #include "clouds.h"
+#include "ground_ring.h"
 #include <windows.h>
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
@@ -100,11 +101,13 @@ inline Clear clear_original = nullptr;
 struct Shared {
     std::mutex gate;
     clouds::Scene scene;
+    rings::Set rings;
     std::string failure;   // waits for the log
     std::string ready;
 } inline shared;
 inline std::atomic<bool> talks{false};
 inline clouds::Renderer renderer;
+inline rings::Renderer ring_renderer;
 inline bool created = false, broken = false, shown = false;
 inline std::vector<signed char> lit;   // by program: 1 draws the lit world, -1 does not, 0 is not known
 inline GLuint world_program = 0;       // the last one of this picture
@@ -131,9 +134,11 @@ inline GLuint attached(GLenum place) {
 }
 inline void draw_clouds(GLuint program) {
     clouds::Scene scene;
+    rings::Set circles;
     {
         const std::lock_guard lock(shared.gate);
         scene = shared.scene;
+        circles = shared.rings;
     }
     GLint framebuffer = 0, before = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
@@ -156,6 +161,7 @@ inline void draw_clouds(GLuint program) {
         shared.ready = "Clouds are drawn at " + std::to_string(to.width) + "x" + std::to_string(to.height);
         talks = true;
     }
+    ring_renderer.draw(circles, camera, to);
 }
 inline void APIENTRY clear(GLbitfield mask) {
     const GLuint program = mask == GL_DEPTH_BUFFER_BIT ? std::exchange(world_program, 0) : 0;
@@ -177,9 +183,10 @@ inline void APIENTRY clear(GLbitfield mask) {
     }
     clear_original(mask);
 }
-inline void show(const clouds::Scene& scene) {
+inline void show(const clouds::Scene& scene, const rings::Set& circles = {}) {
     const std::lock_guard lock(shared.gate);
     shared.scene = scene;
+    shared.rings = circles;
 }
 // Runs when a world opens. By then every mod has loaded and has found the pointers of the game as the driver gave them.
 inline void install_clouds() {

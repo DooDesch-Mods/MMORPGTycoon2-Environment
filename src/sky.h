@@ -137,8 +137,15 @@ struct Ground {
 // A cloud that the player has made.
 struct Cloud {
     Kind kind = Kind::Rain;
-    float x = 0, z = 0, radius = 45, age = 0, life = 90;
-    float strength() const { return clamp01(age / 4) * clamp01((life - age) / 8); }
+    float x = 0, z = 0, radius = 45, age = 0, life = 90, fade = 8;
+    float strength() const { return clamp01(age / 4) * clamp01((life - age) / fade); }
+    bool leaving() const { return fade < 8; }
+    void end() {
+        if (leaving()) return;
+        const float left = clamp01((life - age) / fade);
+        fade = 2;
+        life = age + fade * left;
+    }
     float at(float px, float pz) const { return strength() * (1 - smooth(radius * 0.75f, radius * 1.1f, std::hypot(px - x, pz - z))); }
 };
 

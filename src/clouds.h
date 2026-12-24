@@ -92,6 +92,19 @@ inline Body body_of(Kind kind, float x, float ground, float z, float radius, flo
 struct Camera {
     std::array<float, 16> view{}, projection{};
 };
+// Writes the rays of the view into the first four rows: eye, right, up and forward. The fourth values of rows 1 and 2 turn
+// a depth into a distance. Returns false when the picture has no perspective, as a small map.
+inline bool rays(const Camera& camera, float (*c)[4]) {
+    const auto& v = camera.view;
+    const auto& p = camera.projection;
+    if (p[11] != 1 || p[15] != 0 || !p[0] || !p[5]) return false;
+    for (size_t i = 0; i < 3; ++i) {
+        c[0][i] = -(v[i * 4] * v[12] + v[i * 4 + 1] * v[13] + v[i * 4 + 2] * v[14]);
+        c[1][i] = v[i * 4] / p[0]; c[2][i] = v[i * 4 + 1] / p[5]; c[3][i] = v[i * 4 + 2];
+    }
+    c[1][3] = p[14]; c[2][3] = p[10];
+    return true;
+}
 struct Target {
     GLuint color = 0, depth = 0;
     int width = 0, height = 0;
@@ -307,18 +320,12 @@ private:
 
     // Writes the values that cloud_glsl::values names. Returns false when there is nothing to draw.
     static bool fill(const Scene& s, const Camera& camera, const Target& to, const Level& level, float (&c)[48][4]) {
-        const auto& v = camera.view;
-        const auto& p = camera.projection;
-        // Only the view of the world has perspective. A small map has none.
-        if (p[11] != 1 || p[15] != 0 || !p[0] || !p[5]) return false;
+        if (!rays(camera, c)) return false;
         const auto put = [&c](int row, float x, float y, float z, float w) { c[row][0] = x; c[row][1] = y; c[row][2] = z; c[row][3] = w; };
-        float eye[3];
-        for (int i = 0; i < 3; ++i) eye[i] = -(v[size_t(i * 4)] * v[12] + v[size_t(i * 4 + 1)] * v[13] + v[size_t(i * 4 + 2)] * v[14]);
-        const float forward[]{v[2], v[6], v[10]};
-        put(0, eye[0], eye[1], eye[2], s.seconds);
-        put(1, v[0] / p[0], v[4] / p[0], v[8] / p[0], p[14]);
-        put(2, v[1] / p[5], v[5] / p[5], v[9] / p[5], p[10]);
-        put(3, forward[0], forward[1], forward[2], std::max(farthest, eye[1] * 2));
+        const float* const eye = c[0];
+        const float* const forward = c[3];
+        c[0][3] = s.seconds;
+        c[3][3] = std::max(farthest, eye[1] * 2);
         put(4, s.sun[0], s.sun[1], s.sun[2], s.flash);
         put(5, s.sun_color.r, s.sun_color.g, s.sun_color.b, level.steps);
         put(6, s.top.r, s.top.g, s.top.b, s.flash_place); put(7, s.base.r, s.base.g, s.base.b, 0); put(8, s.haze.r, s.haze.g, s.haze.b, 0);

@@ -27,7 +27,7 @@ Subscribers in buildings do not notice the weather.
 [size=5][b]Requirements[/b][/size]
 [list]
 [*]MMORPG Tycoon 2 game build 26719430 on Steam (Windows x64)
-[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.8.0 or newer
+[*][url=https://www.nexusmods.com/mmorpgtycoon2/mods/25]MT2 Mod Framework[/url] 0.9.0 or newer
 [*]A graphics driver with OpenGL 4.2
 [/list]
 
@@ -40,11 +40,12 @@ Subscribers in buildings do not notice the weather.
 By hand: extract the folder [font=Courier New]doodesch.environment[/font] into [font=Courier New]mods[/font] in your Framework profile.
 
 [size=5][b]How to use[/b][/size]
-Day, night and weather run on their own. To steer them, open [b]Day and Weather[/b] from the list of mod windows:
+Day, night and weather run on their own. To steer them, use the two new buttons in the build bar, [b]Day and Weather[/b] and [b]Clouds[/b]:
 [list]
 [*][b]Time of day:[/b] jump to morning, noon, sunset or midnight, or stop the time.
 [*][b]Weather:[/b] choose one kind, or let it change by itself.
-[*][b]Make a cloud:[/b] it appears high above the middle of your view and drifts with the wind for 90 seconds.
+[*][b]Make a cloud:[/b] take the Clouds tool, choose a kind and click the ground. A circle shows where it will be. It drifts with the wind for 90 seconds.
+[*][b]Remove a cloud:[/b] click its circle with the demolition tool of the game.
 [/list]
 In the Mods window you set the length of the day, the share of the night, how often each kind of weather comes and every effect.
 
@@ -55,7 +56,7 @@ In the Mods window you set the length of the day, the share of the night, how of
 [*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/38]MT2 Waves[/url]:[/b] the waves run with the wind.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/36]MT2 Radiance[/url]:[/b] water reflects the sky of the hour.
-[*]The high clouds are brand new in 0.2.1. Tell me if something looks off.
+[*]Placing clouds with the mouse is brand new in 0.3.0. Tell me if something feels off.
 [/list]
 
 [size=5][b]Uninstall[/b][/size]

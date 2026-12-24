@@ -88,6 +88,7 @@ def shot(s, seconds=0.0, part=0.0):
              f"noon {' '.join(map(str, s.get('noon', [0.31, 0.92, 0.11])))}", f"layer {s.get('layer', 1)}", f"quality {s.get('quality', 1)}",
              f"seconds {s.get('seconds', 40) + seconds}", f"flash {flash:.4f}", f"place {place}", f"ground {s.get('ground_light', 1)}",
              f"drift {s.get('drift', [0, 0])[0] - wind[0] * seconds:.6g} {s.get('drift', [0, 0])[1] - wind[1] * seconds:.6g}", "nobody"]
+    lines += ["norings", *("ring " + " ".join(map(str, r)) for r in s.get("rings", []))]
     if "camera" in s:
         at, distance, yaw, pitch, share = way(s["camera"], part)
         view, projection = camera(at, distance, yaw, pitch)
