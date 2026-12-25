@@ -362,7 +362,7 @@ private:
         put(13, float(width), float(height), 1.f / float(width), 1.f / float(height));
         // Vapor right in front of the camera would only be a grey veil.
         const float veil = std::clamp(away * 0.45f, 12.f, 220.f);
-        put(14, veil * 0.35f, veil, smooth(1800, 9000, eye[1]), 0);
+        put(14, veil * 0.35f, veil, smooth(1500, 5500, eye[1]), 0);
 
         std::array<int, max_spots> order{};
         for (int i = 0; i < s.bodies; ++i) order[size_t(i)] = i;

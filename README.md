@@ -85,9 +85,9 @@ While you build, the clouds are out of view and cost nothing. Zoomed far out, th
 
 | | GeForce RTX 3070 Laptop | Radeon graphics in the processor |
 | --- | --- | --- |
-| Clear sky | 1 to 2 ms | 2 to 3 ms |
-| Thunderstorm, High | 1 to 4 ms | 14 ms |
-| Thunderstorm, Automatic | 1 to 2 ms | 6 ms |
+| Clear sky | less than 1 ms | 2 to 4 ms |
+| Thunderstorm, High | 1 to 5 ms | 11 to 29 ms |
+| Thunderstorm, Automatic | 1 to 3 ms | 6 to 12 ms |
 | Eight large clouds of your own, Automatic | 2 to 3 ms | 3 ms |
 
 ## For other mods
