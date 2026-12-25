@@ -5,6 +5,8 @@ In your world it is always the same hour of the same day. This mod brings sunset
 
 [url=https://mods.doodesch.de][img]https://mods.doodesch.de/img/badge.png[/img][/url]
 
+[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-Environment/main/listing/banner.jpg[/img]
+
 [size=5][b]What it does[/b][/size]
 [list]
 [*][b]Day and night:[/b] the sun moves across the sky. At night the moon takes over, and lamps and windows shine.
@@ -14,6 +16,8 @@ In your world it is always the same hour of the same day. This mod brings sunset
 [*][b]Your own clouds:[/b] put a rain cloud, a thundercloud, a snow cloud or a sunny spot over any place.
 [/list]
 While you build, the clouds stay out of your way. You see their shadows, the darker light and the rain. Zoom far out, and the clouds come into view.
+
+[img]https://raw.githubusercontent.com/DooDesch-Mods/MMORPGTycoon2-Environment/main/listing/day-night.jpg[/img]
 
 [size=4][b]How subscribers react[/b][/size]
 [list]
@@ -56,7 +60,6 @@ In the Mods window you set the length of the day, the share of the night, how of
 [*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/38]MT2 Waves[/url]:[/b] the waves run with the wind.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/36]MT2 Radiance[/url]:[/b] water reflects the sky of the hour.
-[*]Placing clouds with the mouse is brand new in 0.3.2. Tell me if something feels off.
 [/list]
 
 [size=5][b]Uninstall[/b][/size]
