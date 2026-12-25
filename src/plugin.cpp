@@ -53,7 +53,7 @@ struct LiveCloud {
     uint64_t gone = 0;   // time at which the effect was told to stop
 };
 struct Command {
-    enum class What { Weather, Hour, Cloud, Remove } what;
+    enum class What { Weather, Hour, Cloud, Remove, RemoveAt } what;
     int kind = 0;
     float a = 0, b = 0, c = 0, d = 0;
 };
@@ -92,7 +92,7 @@ DWORD game_thread = 0;
 uint64_t next_check = 0;
 
 // The tool in the build bar.
-bool buttons_ready = false, tool_held = false;
+bool buttons_ready = false, tool_held = false, tool_removes = false;
 Kind tool_kind = Kind::Rain;
 
 // Shared with other threads.
@@ -326,13 +326,22 @@ void remove_cloud(int id) {
         }
     log("info", "Cloud " + std::to_string(id) + " is already gone");
 }
+// The cloud whose circle holds this place. Where circles overlap, the one with the closest middle.
+const LiveCloud* cloud_at(float x, float z) {
+    const LiveCloud* found = nullptr;
+    float nearest = 1;
+    for (const auto& row : live_clouds)
+        if (const float part = std::hypot(x - row.cloud.x, z - row.cloud.z) / row.cloud.radius; !row.cloud.leaving() && part < nearest) { nearest = part; found = &row; }
+    return found;
+}
 constexpr struct { const char* id; const char* name; Kind kind; } tool_choices[]{{"rain", "Rain", Kind::Rain}, {"storm", "Thunder", Kind::Storm}, {"snow", "Snow", Kind::Snow}, {"sun", "Sun", Kind::Clear}};
 // The two buttons in the build bar of the game. The Framework puts the tool into the hand of the player and tells about clicks.
 void add_buttons() {
     try {
         Json choices = Json::array();
         for (const auto& row : tool_choices) choices.push_back({{"id", row.id}, {"name", row.name}, {"icon", std::string("assets/") + row.id + ".png"}});
-        request("tools.add", {{"id", "clouds"}, {"name", "Clouds"}, {"description", "Makes a cloud above the place you click. It drifts with the wind for 90 seconds, and subscribers below it react."},
+        choices.push_back({{"id", "remove"}, {"name", "Remove"}, {"icon", "assets/remove.png"}});
+        request("tools.add", {{"id", "clouds"}, {"name", "Clouds"}, {"description", "Makes a cloud above the place you click. It drifts with the wind for 90 seconds, and subscribers below it react. Choose Remove to take a cloud away."},
                               {"icon", "assets/clouds.png"}, {"tab", "Terrain"}, {"radius", 0}, {"choices", choices}});
         request("tools.add", {{"id", "window"}, {"type", "button"}, {"name", "Day and Weather"}, {"description", "Choose the time of day and the weather."}, {"icon", "assets/weather.png"}, {"tab", "Terrain"}});
         buttons_ready = true;
@@ -348,12 +357,15 @@ void MT2FW_CALL on_tool(void*, const char* data, size_t length) {
             if (action == "click") window_open = !window_open;
             return;
         }
-        if (event.contains("choice") && event["choice"].is_string())
+        if (event.contains("choice") && event["choice"].is_string()) {
+            tool_removes = event["choice"] == "remove";
             for (const auto& row : tool_choices)
                 if (event["choice"] == row.id) tool_kind = row.kind;
+        }
         if (action == "selected") tool_held = true;
         else if (action == "put_away") tool_held = false;
-        else if (action == "click" && game::open_shard()) ask({Command::What::Cloud, int(tool_kind), event.at("x").get<float>(), event.at("z").get<float>(), cloud_radius, cloud_seconds});
+        else if (action == "click" && game::open_shard())
+            ask({tool_removes ? Command::What::RemoveAt : Command::What::Cloud, int(tool_kind), event.at("x").get<float>(), event.at("z").get<float>(), cloud_radius, cloud_seconds});
         else if (action == "remove") ask({Command::What::Remove, std::stoi(event.at("thing").get<std::string>())});
     } catch (const std::exception& error) {
         failure(std::string("Build bar: ") + error.what());
@@ -390,22 +402,21 @@ Color tone_of(Kind which) {
 // While a tool for clouds is in hand, circles on the ground show where they work. The clouds themselves hang too high to see.
 rings::Set circles() {
     rings::Set set;
-    const bool here = game::open_shard() != nullptr, placing = here && tool_held, demolishing = here && !placing && mouse::demolishing();
+    const bool here = game::open_shard() != nullptr, held = here && tool_held, demolishing = here && !held && mouse::demolishing();
+    const bool removing = demolishing || (held && tool_removes);
     share_clouds(demolishing);
-    if (!placing && !demolishing) return set;
+    if (!held && !demolishing) return set;
     set.seconds = float(std::fmod(animation, 100000.0));
     const auto aim = mouse::aim();
-    const LiveCloud* marked = nullptr;
-    float nearest = 1;
-    if (demolishing && aim)
-        for (const auto& row : live_clouds)
-            if (const float part = std::hypot(aim->x - row.cloud.x, aim->z - row.cloud.z) / row.cloud.radius; !row.cloud.leaving() && part < nearest) { nearest = part; marked = &row; }
+    constexpr Color red_tone{1.00f, 0.25f, 0.18f};
+    const LiveCloud* const marked = removing && aim ? cloud_at(aim->x, aim->z) : nullptr;
     for (const auto& row : live_clouds) {
         if (row.cloud.leaving()) continue;
         const bool red = &row == marked;
-        set.add({row.cloud.x, row.cloud.z, row.cloud.radius, red ? Color{1.00f, 0.25f, 0.18f} : tone_of(row.cloud.kind), red ? 1.f : 0.75f, red ? 0.4f : 0.f, 0});
+        set.add({row.cloud.x, row.cloud.z, row.cloud.radius, red ? red_tone : tone_of(row.cloud.kind), red ? 1.f : 0.75f, red ? 0.4f : 0.f, 0});
     }
-    if (placing && aim) set.add({aim->x, aim->z, cloud_radius, tone_of(tool_kind), 1, 0.35f, 1});
+    if (held && aim && tool_removes) set.add({aim->x, aim->z, 8, red_tone, 1, 0, 0});
+    else if (held && aim) set.add({aim->x, aim->z, cloud_radius, tone_of(tool_kind), 1, 0.35f, 1});
     return set;
 }
 
@@ -725,6 +736,10 @@ void take_commands() {
         if (c.what == Command::What::Weather) set_weather(c.kind < 0 ? std::nullopt : std::optional(Kind(c.kind)), c.a);
         else if (c.what == Command::What::Hour) set_hour(c.a, c.b != 0);
         else if (c.what == Command::What::Remove) remove_cloud(c.kind);
+        else if (c.what == Command::What::RemoveAt) {
+            if (const auto* const row = cloud_at(c.a, c.b)) remove_cloud(row->id);
+            else log("info", "No cloud over " + std::to_string(int(c.a)) + ", " + std::to_string(int(c.b)));
+        }
         else add_cloud(Kind(c.kind), c.a, c.b, c.c, c.d);
     }
 }
@@ -968,7 +983,7 @@ Json window_widgets() {
 
     panel("cloud_area", 292, 78);
     text("cloud_title", 32, 302, 300, 26, "Your own clouds", 19, "", open);
-    text("cloud_help", 32, 332, 440, 30, "Make them with the Clouds button in the build bar.", 15, "muted", open);
+    text("cloud_help", 32, 332, 440, 30, "Make and remove them with the Clouds tool in the build bar.", 15, "muted", open);
     button("clouds_off", column(3), 314, 142, "Remove all", "button", false, live_clouds.empty());
 
     panel("visitor_area", 380, 114);

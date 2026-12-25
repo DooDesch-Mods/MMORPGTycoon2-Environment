@@ -41,7 +41,7 @@ Both buttons are in the build bar of the game: **Day and Weather** opens a windo
 - **Time of day:** jump to morning, noon, sunset or midnight, or stop the time.
 - **Weather:** choose one kind, or let it change by itself.
 - **Make a cloud:** take the **Clouds** tool, choose a kind and click the ground. A circle shows where it will be. Every click makes one cloud, which drifts with the wind for 90 seconds. Up to eight stay at a time.
-- **Remove a cloud:** click its circle with the demolition tool of the game, or press **Remove all** in the window.
+- **Remove a cloud:** choose **Remove** in the **Clouds** tool and click the circle of the cloud. The demolition tool of the game works too, and **Remove all** in the window takes away every cloud.
 
 Your choice is saved with the world.
 

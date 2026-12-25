@@ -50,7 +50,7 @@ Day, night and weather run on their own. To steer them, use the two new buttons 
 [*][b]Time of day:[/b] jump to morning, noon, sunset or midnight, or stop the time.
 [*][b]Weather:[/b] choose one kind, or let it change by itself.
 [*][b]Make a cloud:[/b] take the Clouds tool, choose a kind and click the ground. A circle shows where it will be. It drifts with the wind for 90 seconds.
-[*][b]Remove a cloud:[/b] click its circle with the demolition tool of the game.
+[*][b]Remove a cloud:[/b] choose Remove in the Clouds tool and click the circle of the cloud. The demolition tool of the game works too.
 [/list]
 In the Mods window you set the length of the day, the share of the night, how often each kind of weather comes and every effect.
 
