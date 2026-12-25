@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5
+
+### Added
+
+- The Clouds tool has a new choice, Remove. Your clouds show as circles on the ground, the one under your mouse turns red, and a click takes it away.
+
 ## 0.3.4
 
 ### Fixed

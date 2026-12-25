@@ -85,10 +85,13 @@ def main():
     snow = Picture().solid(top)
     for x, y in ((35, 99), (62, 110), (89, 99)): snow.add(flake(x, y, 11))
     snow.save("snow")
+    cross = [((84, 78), (112, 106)), ((112, 78), (84, 106))]
+    def line(wide): return mask(lambda d: [(d.line([(x * SCALE, y * SCALE) for x, y in row], fill=255, width=int(wide * SCALE)), [circle(d, x, y, wide / 2) for x, y in row]) for row in cross])
+    Picture().solid(cloud(54, 56, 1.12), 7, -7).cut(line(24)).solid(line(12), 3, -2).save("remove")
     Picture().add(rays(64, 64, 37, 58, 8, 13)).solid(mask(lambda d: circle(d, 64, 64, 29)), 7, -7).save("sun")
     behind = Picture().add(rays(80, 46, 29, 44, 8, 10)).solid(mask(lambda d: circle(d, 80, 46, 23)), 6, -6)
     behind.cut(cloud(54, 82, 1.05, 5)).solid(cloud(54, 82, 1.05), 7, -7).save("weather")
-    print("info: 6 pictures in", OUT)
+    print("info: 7 pictures in", OUT)
 
 
 if __name__ == "__main__": main()
