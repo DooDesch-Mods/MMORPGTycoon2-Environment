@@ -56,7 +56,7 @@ In the Mods window you set the length of the day, the share of the night, how of
 [*]In a co-op session, time and weather are only a picture. Subscribers do not react, and what you choose is seen by you alone.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/38]MT2 Waves[/url]:[/b] the waves run with the wind.
 [*][b]With [url=https://www.nexusmods.com/mmorpgtycoon2/mods/36]MT2 Radiance[/url]:[/b] water reflects the sky of the hour.
-[*]Placing clouds with the mouse is brand new in 0.3.1. Tell me if something feels off.
+[*]Placing clouds with the mouse is brand new in 0.3.2. Tell me if something feels off.
 [/list]
 
 [size=5][b]Uninstall[/b][/size]

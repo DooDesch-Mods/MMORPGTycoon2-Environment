@@ -60,8 +60,8 @@ struct Command {
 
 const MT2FW_Host* host = nullptr;
 uint64_t tokens[6]{};
-game::Swap environment_swap, particles_swap;
-bool hooked = false, world_open = false, window_open = false, blocked = false, effects_ready = false;
+game::Swap environment_swap, particles_swap, think_swap;
+bool hooked = false, world_open = false, window_open = false, window_shown = false, blocked = false, effects_ready = false;
 Settings settings;
 Choice choice;
 std::string last_failure;
@@ -88,7 +88,7 @@ double pass_started = 0, pass_seconds = 0;
 struct Count {
     int outside = 0, wet = 0, inside = 0, sunny = 0;
 } counting, counted;
-bool visitors_changed = false;
+DWORD game_thread = 0;
 uint64_t next_check = 0;
 
 // The tool in the build bar.
@@ -642,22 +642,36 @@ void particles_detour(void* particles, float seconds) {
 
 // ---- Visitors
 
-void restore_speed(void* toon) {
-    void* const type = game::at<void*>(toon, game::toon_type);
-    if (type && !game::at<void*>(toon, game::toon_mount)) game::at<float>(toon, game::toon_speed) = game::at<float>(type, game::type_speed);
+// In the open world of the game, not in a dungeon.
+bool in_open_world(void* toon) {
+    if (!toon || game::at<uintptr_t>(toon, 0) != game::image + game::toon_vtable || !game::at<uint8_t>(toon, game::toon_logged_in)) return false;
+    void* const shard = game::at<void*>(toon, game::toon_shard);
+    return shard && game::at<int32_t>(shard, game::shard_kind) == 0;
 }
-void react(void* subscriber, float seconds, bool reset) {
+// The game gives a visitor the normal speed back in every step, right before he decides where to go. A walk keeps the speed it starts with.
+void think_detour(void* brain, float seconds) {
+    if (world_open && settings.visitors && !blocked) {
+        void* const toon = game::at<void*>(brain, game::brain_toon);
+        if (GetCurrentThreadId() != game_thread) {
+            static std::atomic<bool> told = false;
+            if (!told.exchange(true)) log("warn", "Visitors think on another thread. They keep their normal speed");
+        } else if (in_open_world(toon) && !game::at<void*>(toon, game::toon_building) && !game::at<void*>(toon, game::toon_mount) && !game::at<uint8_t>(toon, game::toon_travel)) {
+            auto& speed = game::at<float>(toon, game::toon_speed);
+            void* const type = game::at<void*>(toon, game::toon_type);
+            const auto& where = game::at<game::Vec3>(toon, game::toon_position);
+            // Another speed than the normal one comes from something else.
+            if (type && speed == game::at<float>(type, game::type_speed)) speed *= mood_of(weather_at(where.x, where.z), light.night, false, settings.weather).pace;
+        }
+    }
+    think_swap.original()(brain, seconds);
+}
+void react(void* subscriber, float seconds) {
     void* const toon = game::at<void*>(subscriber, game::subscriber_toon);
     void* const brain = game::at<void*>(subscriber, game::subscriber_brain);
-    if (!toon || !brain || game::at<uintptr_t>(toon, 0) != game::image + game::toon_vtable || game::at<uintptr_t>(brain, 0) != game::image + game::brain_vtable) return;
-    if (!game::at<uint8_t>(toon, game::toon_logged_in)) return;
-    void* const shard = game::at<void*>(toon, game::toon_shard);
-    void* const type = game::at<void*>(toon, game::toon_type);
-    if (!shard || !type || game::at<int32_t>(shard, game::shard_kind) != 0) return;
-    if (reset) return restore_speed(toon);
+    if (!brain || game::at<uintptr_t>(brain, 0) != game::image + game::brain_vtable || !in_open_world(toon)) return;
     if (game::at<void*>(toon, game::toon_building)) {
         ++counting.inside;
-        return restore_speed(toon);
+        return;
     }
     ++counting.outside;
     bool sunny = false;
@@ -666,12 +680,6 @@ void react(void* subscriber, float seconds, bool reset) {
     const auto mood = mood_of(here, light.night, sunny, settings.weather);
     counting.wet += here.rain > 0.2f || here.snow > 0.2f;
     counting.sunny += sunny;
-    if (!game::at<void*>(toon, game::toon_mount) && !game::at<uint8_t>(toon, game::toon_travel)) {
-        auto& speed = game::at<float>(toon, game::toon_speed);
-        const float normal = game::at<float>(type, game::type_speed);
-        // A speed outside of this range comes from something else.
-        if (normal > 0 && speed > normal * 0.6f && speed < normal * 1.45f) speed = normal * mood.pace;
-    }
     auto* const needs = &game::at<float>(brain, game::brain_needs);
     needs[game::scenery] = std::clamp(needs[game::scenery] + mood.scenery * seconds, -100.f, 100.f);
     needs[game::interact] = std::clamp(needs[game::interact] + mood.company * seconds, -100.f, 100.f);
@@ -681,23 +689,19 @@ void update_visitors() {
     if (!manager) return;
     auto** const list = game::at<void**>(manager, game::subscriber_list);
     const auto count = size_t(std::max(game::at<int32_t>(manager, game::subscriber_count), 0));
-    const bool wanted = settings.visitors && !blocked;
-    if (!list || !count || (!wanted && !visitors_changed)) return;
-    if (!wanted) {
-        for (size_t i = 0; i < count; ++i) if (list[i]) react(list[i], 0, true);
-        visitors_changed = false;
+    if (!settings.visitors || blocked) {
         counted = {};
         return;
     }
+    if (!list || !count) return;
     if (visitor_cursor >= count) {
         visitor_cursor = 0;
         counted = std::exchange(counting, {});
         pass_seconds = std::clamp(world_time - pass_started, 0.0, 30.0);
         pass_started = world_time;
     }
-    visitors_changed = true;
     for (const size_t end = std::min(count, visitor_cursor + count / 40 + 50); visitor_cursor < end; ++visitor_cursor)
-        if (list[visitor_cursor]) react(list[visitor_cursor], float(pass_seconds), false);
+        if (list[visitor_cursor]) react(list[visitor_cursor], float(pass_seconds));
 }
 
 // ---- Time
@@ -868,6 +872,7 @@ void uninstall() {
     if (!hooked) return;
     if (!environment_swap.restore()) log("warn", "Another mod uses the light of the game. This mod stays in front of it");
     if (!particles_swap.restore()) log("warn", "Another mod uses the particles of the game. This mod stays in front of it");
+    if (!think_swap.restore()) log("warn", "Another mod uses the decisions of visitors. This mod stays in front of it");
     hooked = false;
 }
 void MT2FW_CALL on_update(void*, const char*, size_t) {
@@ -875,6 +880,7 @@ void MT2FW_CALL on_update(void*, const char*, size_t) {
     const auto now = std::chrono::steady_clock::now();
     const float real_seconds = std::clamp(std::chrono::duration<float>(now - before).count(), 0.f, 0.5f);
     before = now;
+    game_thread = GetCurrentThreadId();
     if (!world_open) return;
     try {
         if (const auto tick = GetTickCount64(); tick >= next_check) {
@@ -990,13 +996,13 @@ void MT2FW_CALL on_render(void*, const char*, size_t) {
         }
         graphics::upload(block);
         if (request("ui.app", {{"id", "main"}, {"title", "Day and Weather"}}).at("open_requested").get<bool>()) window_open = true;
-        if (!window_open) return;
-        const auto result = request("ui.native", {{"id", "main"}, {"open", true}, {"width", window_width}, {"height", window_height}, {"widgets", window_widgets()}});
+        if (!window_open && !window_shown) return;  // the Framework has to hear once that the window closes
+        const auto result = request("ui.native", {{"id", "main"}, {"open", window_open}, {"width", window_width}, {"height", window_height}, {"widgets", window_widgets()}});
         if (!result.value("ready", false)) return;  // the game changes its screen
-        window_open = result.value("open", true);
+        window_shown = window_open = result.value("open", window_open);
         for (const auto& id : result.value("clicked", Json::array())) click(id.get<std::string>());
     } catch (const std::exception& error) {
-        window_open = false;
+        window_shown = window_open = false;
         failure(std::string("Window: ") + error.what());
     }
 }
@@ -1025,7 +1031,6 @@ void close_world() {
     if (!graphics::uninstall_clouds()) log("warn", "Another mod uses glClear or glUseProgram. This mod stays in front of it");
     visitor_cursor = 0;
     counted = counting = {};
-    visitors_changed = false;
 }
 void MT2FW_CALL on_world_leave(void*, const char*, size_t) { close_world(); }
 void MT2FW_CALL on_world_ready(void*, const char*, size_t) {
@@ -1071,8 +1076,6 @@ void release() {
     for (auto& token : tokens)
         if (token) host->unsubscribe(host->context, std::exchange(token, 0));
     if (world_open) {
-        settings.visitors = false;
-        update_visitors();
         end_clouds(false);
         tint_high_clouds(true);
         restore_sky();
@@ -1134,6 +1137,7 @@ extern "C" MT2FW_EXPORT int MT2FW_CALL MT2FW_PluginLoad(const MT2FW_Host* api) {
         environment_swap.install(game::environment_slot, game::update_environment, environment_detour);
         hooked = true;
         particles_swap.install(game::particles_slot, game::update_particles, particles_detour);
+        think_swap.install(game::think_slot, game::think, think_detour);
         add_buttons();
         tokens[0] = host->subscribe(host->context, "update", on_update, nullptr);
         tokens[1] = host->subscribe(host->context, "render", on_render, nullptr);

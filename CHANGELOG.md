@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.2
+
+### Fixed
+
+- Subscribers really walk faster in rain and slower in snow. The game took most of the change back before.
+- The button Day and Weather closes the window with a second click, and opens it again after Escape.
+
+### Changed
+
+- Needs MT2 Mod Framework 0.9.1 or later. With 0.9.0 the buttons in the build bar stay empty.
+
 ## 0.3.1
 
 ### Fixed
