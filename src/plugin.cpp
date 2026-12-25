@@ -854,16 +854,21 @@ void advance(float real_seconds) {
     drawn_sun = light.sun;
     drawn_ambient = light.ambient + Color{0.55f, 0.62f, 0.85f} * flash;
 }
-// The game keeps the light of all regions in two textures and draws them again only when it is told to.
+// The game keeps the light of all regions in two textures and draws them again only when it is told to. It draws them
+// before on_render hands the new light to the graphics card, so each drawing shows the light of the picture before.
+// Without the drawings after the last change, a jump in the time of day would leave the land in the old light.
+int light_drawings = 0;  // still to do after the last change, or after a world opens
 void redraw_region_light() {
     static Color sun{-1, 0, 0}, ambient;
-    static uint64_t next = 0;
+    static uint64_t last = 0;
     const auto differs = [](Color a, Color b) { return std::max({std::abs(a.r - b.r), std::abs(a.g - b.g), std::abs(a.b - b.b)}) > 0.004f; };
     const auto now = GetTickCount64();
-    if ((!differs(sun, drawn_sun) && !differs(ambient, drawn_ambient)) || (now < next && flash == 0)) return;
+    const bool changed = differs(sun, drawn_sun) || differs(ambient, drawn_ambient);
+    if ((!changed && !light_drawings) || (now < last + (changed ? 66 : 250) && flash == 0)) return;
     void* const main = game::single(game::main);
     if (!main) return;
-    next = now + 66;
+    light_drawings = changed ? 4 : light_drawings - 1;
+    last = now;
     sun = drawn_sun; ambient = drawn_ambient;
     game::at<uint8_t>(main, game::main_redraw_region_light) = 1;
 }
@@ -1064,6 +1069,7 @@ void MT2FW_CALL on_world_ready(void*, const char*, size_t) {
         }
         next_check = 0;
         world_open = true;
+        light_drawings = 4;
         shared_world = true;
         log("info", "World time " + clock_text(hour_at(shown_cycle, settings.night_share)) + ", " + kind_names[size_t(kind)] + ", " + std::to_string(graphics::changed.load()) + " shaders changed, " +
                         std::to_string(graphics::missed.load()) + " left alone" + (blocked ? ", co-op: visitors do not react" : ""));

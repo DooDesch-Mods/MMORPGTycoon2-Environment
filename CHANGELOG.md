@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+### Fixed
+
+- Houses and ground always get the light of the new hour. After a jump in the time of day they could stay bright at night or dark at noon.
+
 ## 0.3.2
 
 ### Fixed
