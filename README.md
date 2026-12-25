@@ -6,6 +6,8 @@ Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your su
 
 ![The same town by day and by night](listing/day-night.jpg)
 
+Radiance and Waves run in this world too.
+
 > This is an early version. Keep a copy of a save you care about.
 
 ## What it does
