@@ -20,6 +20,8 @@ struct Vec3 {
 enum Function : uintptr_t {
     update_environment = 0x26eb50,  // (manager, seconds)
     update_particles = 0x271640,    // (particles, seconds)
+    think = 0x399520,               // (brain of a visitor, seconds)
+    reset_speed = 0x3a2b70,         // (toon), never called here, its content proves when a visitor gets the normal speed back
     set_sky = 0x209220,             // (sky, gradient of 16 floats)
     region_at = 0x32ea20,           // (map, position, 0)
     rotate = 0xa06140,              // (result, rotation, vector)
@@ -35,6 +37,8 @@ struct Pin {
 constexpr Pin pins[] = {
     {update_environment, 634, "cf871b3b79a28910adb391e209d8cb012749023593cfce2971cd0fc8d9b4ce8d"},
     {update_particles, 3142, "342d2a846bf4bd181209d5c73e7f1deac9c92a5df713c3135d0910b1dec2c7b5"},
+    {think, 1456, "dfee4d96818a1db853e7636007b385f8b082ecf91fa094ba847ce884cfa8fcde"},
+    {reset_speed, 130, "9afd628f738e91f9cde4269b251fda9196b7a704a0d28f529718f4ab96198114"},
     {set_sky, 249, "023baf9f3086e8cb3c7524a2802039b215df2200e84c6b133d1e22512c70c31e"},
     {region_at, 123, "5f3f010882cb4b38f2edf07b3a4d57f879ad5619c89f471901883c4c548b5226"},
     {rotate, 339, "74093020512b2f1c2f2d6173d3ccdaf80b100aef9aa41a9b32c7560515553972"},
@@ -46,7 +50,7 @@ constexpr Pin pins[] = {
     {effect_remove, 110, "a6284cc9525282e228b2048026983913e121d908ef6de43ac9c83d51847377c9"},
     {effect_done, 555, "e9ce24579accf30fd6b0978022533e896952b129830293f125d2ff07dadf5290"},
 };
-constexpr uintptr_t environment_slot = 0x1732a58, particles_slot = 0x1738f20;  // update functions in the vtables
+constexpr uintptr_t environment_slot = 0x1732a58, particles_slot = 0x1738f20, think_slot = 0x1704198;  // update functions in the vtables
 
 enum Singleton : uintptr_t { shards = 0x13eb440, map = 0x13eb8c0, scene = 0x13eb8d0, main = 0x13eb8f0, clock = 0x13eb9a0, subscribers = 0x13eb690 };
 inline void* single(Singleton which) { return *reinterpret_cast<void**>(image + which); }
@@ -73,7 +77,7 @@ enum Particles : int { none = 0, snow = 1, fireflies = 2, rain = 3, storm = 4, w
 
 constexpr uintptr_t toon_vtable = 0x174b230, brain_vtable = 0x1704100;
 constexpr size_t subscriber_list = 0x40, subscriber_count = 0x48, subscriber_toon = 0x80, subscriber_brain = 0x88;
-constexpr size_t brain_needs = 0x198;  // seven floats, -100 to 100
+constexpr size_t brain_toon = 0x18, brain_needs = 0x198;  // seven floats, -100 to 100
 enum Need : size_t { health, interact, advance, danger, loot, scenery, inventory };
 constexpr size_t toon_position = 0x110, toon_shard = 0x170, toon_building = 0x338, toon_speed = 0x364, toon_travel = 0x478, toon_type = 0x498,
                  toon_mount = 0x628, toon_logged_in = 0x825;
