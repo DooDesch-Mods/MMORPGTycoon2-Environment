@@ -90,23 +90,26 @@ uniform vec4 c[48];
 #define layerFade c[12].w
 #define smallSize c[13]
 #define nearFade c[14].xy
+#define wideGroups c[14].z
 #define body(i) c[16 + (i)]
 #define bodyLook(i) c[24 + (i)]
 #define bodyTone(i) c[32 + (i)]
 #define bodyFall(i) c[40 + (i)]
 )glsl";
 
-// Where the layer has clouds, seen from above. Drawn once per picture, so that the rays read it cheaply.
+// Where the layer has clouds, seen from above, so that the rays read it cheaply. Its points move with the wind, so the
+// clouds keep their shape while the camera or the wind moves.
 constexpr const char* map_fragment = R"glsl(
 in vec2 uv;
 out float result;
 void main()
 {
-	vec2 p = mapOrigin + uv / mapScale;
-	float there = mt2env_field(p + driftNow, coverNow, 0.22);
-	// The clouds dissolve where the player looks.
-	float open = smoothstep(hole.z, hole.w, distance(p, hole.xy) * (0.86 + 0.28 * mt2env_noise(p / 60.0)));
-	result = clamp((there - 0.32) * 1.47 - (1.0 - open) * 1.15, 0.0, 1.0);
+	vec2 p = mapOrigin + uv / mapScale + driftNow, q = p / 150.0;
+	// From far above, single clouds are only dots. There the wide groups have the say.
+	float wide = mt2env_noise(q * 0.16 + 3.7) * 0.56 + mt2env_noise(q * 0.42 + 1.3) * 0.28 + mt2env_noise(q) * 0.16;
+	float there = mt2env_covered(mix(mt2env_heaps(p), wide, wideGroups), coverNow, 0.22);
+	vec2 edge = smoothstep(0.0, 0.05, min(uv, 1.0 - uv));
+	result = clamp((there - 0.32) * 1.47, 0.0, 1.0) * edge.x * edge.y;
 }
 )glsl";
 
@@ -119,7 +122,7 @@ uniform sampler2D map;
 
 const float density = 0.075;
 vec3 light = vec3(0.0);
-float clear = 1.0;
+float clear = 1.0, cut = 0.0;
 
 float saturate(float v) { return clamp(v, 0.0, 1.0); }
 
@@ -127,7 +130,7 @@ float layerAt(vec3 p, float lod, bool fine)
 {
 	float h = (p.y - layerBase) / layerHeight;
 	if (h <= 0.0 || h >= 1.0) return 0.0;
-	float there = textureLod(map, (p.xz - mapOrigin) * mapScale, 0.0).r;
+	float there = textureLod(map, (p.xz - mapOrigin) * mapScale, 0.0).r - cut;
 	if (there < 0.01) return 0.0;
 	vec3 q = vec3(p.x + driftNow.x, p.y * 1.25 - seconds * 0.7, p.z + driftNow.y);
 	float n = textureLod(noise, q / 240.0, lod).r;
@@ -209,7 +212,7 @@ void march(int which, float begin, float end, vec3 way, float jitter)
 			float near = which < 0 ? smoothstep(0.52, 0.80, textureLod(noise, vec3(p.xz / 1100.0, flashPlace), 0.0).r) : 1.0;
 			color += vec3(0.75, 0.82, 1.0) * spark * near * (1.15 - h) * (0.5 + 0.9 * exp(-behind * 0.4));
 		}
-		color = mix(color, hazeColor, 0.8 * smoothstep(0.30, 0.95, t * dist / farthest));
+		color = mix(color, hazeColor, 0.8 * smoothstep(0.35, 1.0, t * dist / farthest));
 		float part = 1.0 - exp(-d * thick * pace * dist);
 		light += clear * open * part * color * strength;
 		open *= 1.0 - part;
@@ -228,6 +231,14 @@ void drawLayer(vec3 way, float scene, float jitter)
 {
 	if (layerFade * coverNow < 0.005) return;
 	vec2 t = between(layerBase, layerBase + layerHeight, way);
+	// The clouds dissolve where the player looks.
+	if (way.y < -1e-4)
+	{
+		vec2 p = eye.xz + way.xz * (layerBase + layerHeight * 0.5 - eye.y) / way.y;
+		float uneven = textureLod(noise, vec3(p + driftNow, 0.0) / 600.0, 0.0).r;
+		cut = (1.0 - smoothstep(hole.z, hole.w, distance(p, hole.xy) * (0.80 + 0.40 * uneven))) * 1.15;
+		if (cut >= 1.0) return;
+	}
 	march(-1, t.x, min(min(t.y, scene), farthest / length(way)), way, jitter);
 }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.4
+
+### Fixed
+
+- Clouds stay in view when you zoom out all the way. Before, they disappeared far above the world.
+- Clouds keep their shape while you zoom and move the camera. Before, they flickered.
+
+### Changed
+
+- The clear spot around the place you look at is smaller, so you see more of the clouds from above.
+- From far above, clouds stand together in wide groups with clear sky between them.
+- Clear weather has a few more clouds.
+
 ## 0.3.3
 
 ### Fixed
