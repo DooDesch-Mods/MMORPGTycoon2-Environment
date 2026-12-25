@@ -54,13 +54,18 @@ float mt2env_noise(vec2 p)
 	return mix(mix(mt2env_hash(i), mt2env_hash(i + vec2(1.0, 0.0)), f.x),
 		mix(mt2env_hash(i + vec2(0.0, 1.0)), mt2env_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float mt2env_field(vec2 p, float cover, float soft)
+// Single clouds, their edges, and wide groups of clouds with clear sky between them.
+float mt2env_heaps(vec2 p)
 {
 	p /= 150.0;
-	float n = mt2env_noise(p) * 0.6 + mt2env_noise(p * 2.3 + 7.1) * 0.28 + mt2env_noise(p * 5.1 + 3.7) * 0.12;
+	return mt2env_noise(p) * 0.52 + mt2env_noise(p * 2.3 + 7.1) * 0.26 + mt2env_noise(p * 0.16 + 3.7) * 0.22;
+}
+float mt2env_covered(float n, float cover, float soft)
+{
 	float edge = mix(0.78, 0.10, cover);
 	return smoothstep(edge, edge + soft, n);
 }
+float mt2env_field(vec2 p, float cover, float soft) { return mt2env_covered(mt2env_heaps(p), cover, soft); }
 )glsl";
 
 constexpr const char* surface_glsl = R"glsl(

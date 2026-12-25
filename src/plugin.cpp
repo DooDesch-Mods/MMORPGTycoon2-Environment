@@ -129,27 +129,36 @@ bool singleplayer() { return request("patches.status", Json::object()).at("autho
 
 // ---- Settings and the choices of the player
 
-void define(const char* key, Json schema) { request("config.define", {{"key", key}, {"schema", std::move(schema)}}); }
 void define_settings() {
-    const auto check = [](const char* key, const char* label) { define(key, {{"type", "boolean"}, {"default", true}, {"label", label}}); };
-    const auto number = [](const std::string& key, double value, double low, double high, const std::string& label) {
-        define(key.c_str(), {{"type", "number"}, {"default", value}, {"min", low}, {"max", high}, {"label", label}});
+    // The window of the mods shows the settings in this order, under the heading of their group.
+    const char* group = "";
+    const auto define = [&group](const std::string& key, Json schema) {
+        schema["group"] = group;
+        request("config.define", {{"key", key}, {"schema", std::move(schema)}});
     };
+    const auto check = [&](const char* key, const char* label) { define(key, {{"type", "boolean"}, {"default", true}, {"label", label}}); };
+    const auto number = [&](const std::string& key, double value, double low, double high, double step, const std::string& label) {
+        define(key, {{"type", "number"}, {"default", value}, {"min", low}, {"max", high}, {"step", step}, {"label", label}});
+    };
+    group = "Day and night";
     check("day_night", "Day and night");
-    number("day_minutes", 24, 4, 120, "Minutes from one morning to the next");
-    number("night_share", 0.35, 0.1, 0.6, "Share of the night");
-    number("night_light", 1, 0.4, 3, "Brightness at night");
+    number("day_minutes", 24, 4, 120, 1, "Minutes from one morning to the next");
+    number("night_share", 0.35, 0.1, 0.6, 0.05, "Share of the night");
+    number("night_light", 1, 0.4, 3, 0.1, "Brightness at night");
     check("lamps", "Lamps and windows shine at night");
+    group = "Weather";
     check("weather", "Weather");
-    number("weather_minutes", 6, 1, 60, "Minutes until the weather changes");
-    for (size_t i = 0; i < kinds; ++i) number(std::string("often_") + frequencies[i].first, frequencies[i].second, 0, 5, std::string("How often: ") + kind_names[i]);
-    number("sky", 1, 0, 1, "Clouds in the sky, 0 is none");
+    number("weather_minutes", 6, 1, 60, 1, "Minutes until the weather changes");
+    check("visitors", "Visitors react to the weather");
+    check("messages", "Tell me when a thunderstorm comes");
+    group = "How often";
+    for (size_t i = 0; i < kinds; ++i) number(std::string("often_") + frequencies[i].first, frequencies[i].second, 0, 5, 0.1, std::string("How often: ") + kind_names[i]);
+    group = "Picture";
+    number("sky", 1, 0, 1, 0.05, "Clouds in the sky, 0 is none");
     define("cloud_quality", {{"type", "string"}, {"default", "Automatic"}, {"options", {"Automatic", "High", "Fast"}}, {"label", "Quality of clouds"}});
     check("shadows", "Shadows of clouds");
     check("wet", "Wet ground, puddles and snow on the ground");
     check("flashes", "Flashes of lightning");
-    check("visitors", "Visitors react to the weather");
-    check("messages", "Tell me when a thunderstorm comes");
 }
 void read_settings() {
     const auto get = [](const std::string& key) { return request("config.get", {{"key", key}}); };

@@ -47,7 +47,7 @@ inline Weather weather_of(Kind kind) {
     case Kind::Snow: return {0.85f, 0.55f, 0, 1, 0.20f, 0, 0.25f};
     case Kind::Fog: return {0.65f, 0.40f, 0, 0, 1, 0, 0.05f};
     case Kind::Wind: return {0.45f, 0.45f, 0, 0, 0, 0, 1};
-    default: return {0.15f, 0.35f, 0, 0, 0, 0, 0.15f};
+    default: return {0.24f, 0.35f, 0, 0, 0, 0, 0.15f};
     }
 }
 inline void approach(float& value, float target, float step) { value += (target - value) * step; }

@@ -40,10 +40,8 @@ enum class Quality { Fast, High, Automatic };
 // camera is far below that. Beyond a distance of about 650, it comes out above the clouds.
 constexpr float layer_base = 420, layer_height = 95, body_base = 390, farthest = 3200;
 // The clouds show only from above. While the player builds, the camera is below them, and only their shadows, the light and
-// the rain tell of them. From the height of the world map they would hide the regions.
-inline float shown_from(float height) {
-    return smooth(layer_base + layer_height + 25, layer_base + layer_height + 230, height) * (1 - smooth(4500, 8000, height));
-}
+// the rain tell of them. The game lets the camera go up to a distance of 20000, and the clouds stay in view all the way.
+inline float shown_from(float height) { return smooth(layer_base + layer_height + 25, layer_base + layer_height + 230, height); }
 struct Body {
     float x = 0, base = 0, z = 0, radius = 45, height = 40, strength = 1, dark = 0, seed = 0, flash = 0;
     float ground = 0, rain = 0, snow = 0;
@@ -211,7 +209,11 @@ public:
             if (small_) glDeleteTextures(1, &small_);
             small_ = texture(width_, height_, GL_RGBA16F, GL_RGBA);
         }
-        pass(map_program_, map_, map_size, map_size, c, {});
+        // The map only changes with the weather and when the camera has moved far enough. The wind moves the map itself.
+        if (const std::array<float, 5> now{std::round(c[10][0] + c[12][0]), std::round(c[10][1] + c[12][1]), c[10][2], std::round(c[12][2] * 512), std::round(c[14][2] * 512)}; now != mapped_) {
+            pass(map_program_, map_, map_size, map_size, c, {});
+            mapped_ = now;
+        }
         pass(cloud_program_, small_, width_, height_, c, {{"sceneDepth", GL_TEXTURE_2D, to.depth}, {"noise", GL_TEXTURE_3D, noise_}, {"map", GL_TEXTURE_2D, map_}});
         glEnable(GL_BLEND);
         gl::BlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -235,7 +237,7 @@ private:
         float steps;
     };
     static constexpr Level levels[]{{2, 40}, {3, 24}, {4, 16}};
-    static constexpr int map_size = 384, noise_size = 128;
+    static constexpr int map_size = 1024, noise_size = 128;
     static constexpr unsigned clocks = 4;
     GLuint clock_[clocks * 2]{};
     unsigned clock_begin_ = 0, clock_end_ = 0, measured_ = 0;
@@ -243,6 +245,7 @@ private:
     int level_ = 0;   // for Quality::Automatic
     GLuint vertices_ = 0, framebuffer_ = 0, noise_program_ = 0, map_program_ = 0, cloud_program_ = 0, over_program_ = 0, noise_ = 0, map_ = 0, small_ = 0;
     int width_ = 0, height_ = 0;
+    std::array<float, 5> mapped_{};   // place, scale, cover and groups of the map
 
     static GLuint texture(int width, int height, GLint format, GLenum parts) {
         GLuint id = 0;
@@ -325,7 +328,8 @@ private:
         const float* const eye = c[0];
         const float* const forward = c[3];
         c[0][3] = s.seconds;
-        c[3][3] = std::max(farthest, eye[1] * 2);
+        const float reach = std::max(farthest, eye[1] * 3.2f);
+        c[3][3] = reach;
         put(4, s.sun[0], s.sun[1], s.sun[2], s.flash);
         put(5, s.sun_color.r, s.sun_color.g, s.sun_color.b, level.steps);
         put(6, s.top.r, s.top.g, s.top.b, s.flash_place); put(7, s.base.r, s.base.g, s.base.b, 0); put(8, s.haze.r, s.haze.g, s.haze.b, 0);
@@ -338,19 +342,27 @@ private:
         if (eye[1] > s.target[1] + 10 && forward[1] < -0.05f) {
             const float way = std::max(eye[1] - middle, 0.f) / -forward[1];
             at[0] += forward[0] * way; at[1] += forward[2] * way;
-            inner = way * 0.42f; outer = way * 1.15f + 60;
+            // From far above, the opening keeps its size on the ground and takes less of the picture.
+            const float size = 2200 * (1 - std::exp(-way / 2200));
+            inner = size * 0.20f; outer = size * 0.78f + 60;
         }
         const float shown = shown_from(eye[1]);
         if (shown < 0.01f) return false;
-        const float layer = s.layer_strength * shown, range = std::max(farthest, eye[1] * 2);
-        put(10, at[0] - range, at[1] - range, 1 / (2 * range), 0);
+        const float layer = s.layer_strength * shown;
+        // The points of the map lie on a fixed grid in the wind. A larger map takes every second point of the smaller one.
+        float range = farthest;
+        while (range < reach && range < farthest * 16) range *= 2;
+        const float step = 2 * range / map_size, tile = step * 32;
+        const auto origin = [&](float middle, float drift) { return std::floor((middle + drift - range) / tile) * tile - step * 0.5f - drift; };
+        put(10, origin(at[0], s.drift_x), origin(at[1], s.drift_z), 1 / (2 * range), 0);
         put(11, at[0], at[1], inner, outer);
-        put(12, s.drift_x, s.drift_z, s.cover, layer);
+        // From the height of the world map, the sky is a little more open, so that the regions stay visible.
+        put(12, s.drift_x, s.drift_z, s.cover * (1 - 0.15f * smooth(1500, 6000, eye[1])), layer);
         const int width = std::max(to.width / level.divide, 8), height = std::max(to.height / level.divide, 8);
         put(13, float(width), float(height), 1.f / float(width), 1.f / float(height));
         // Vapor right in front of the camera would only be a grey veil.
         const float veil = std::clamp(away * 0.45f, 12.f, 220.f);
-        put(14, veil * 0.35f, veil, 0, 0);
+        put(14, veil * 0.35f, veil, smooth(1500, 5500, eye[1]), 0);
 
         std::array<int, max_spots> order{};
         for (int i = 0; i < s.bodies; ++i) order[size_t(i)] = i;
