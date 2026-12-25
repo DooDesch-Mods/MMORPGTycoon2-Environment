@@ -2,7 +2,7 @@
 
 Day and night, weather you can steer and wet ground for MMORPG Tycoon 2. Your subscribers react to all of it.
 
-> 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/environment](https://support.doodesch.de/environment).
+> 🛟 **Need help or found a bug?** Get support at [support.doodesch.de/mmorpgtycoon2-environment](https://support.doodesch.de/mmorpgtycoon2-environment).
 
 ![The same town by day and by night](listing/day-night.jpg)
 
