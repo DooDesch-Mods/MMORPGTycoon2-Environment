@@ -102,11 +102,19 @@ uniform vec4 c[48];
 constexpr const char* map_fragment = R"glsl(
 in vec2 uv;
 out float result;
+// The noise lies on a square grid, so its edges run along the axes. Each layer is turned, and a slow bend of the place hides the rest of the grid.
+float groups(vec2 q)
+{
+	const mat2 turn = mat2(0.80, 0.60, -0.60, 0.80);
+	q += (vec2(mt2env_noise(turn * q * 0.21 + 5.1), mt2env_noise(turn * q * 0.21 + 19.7)) - 0.5) * 5.0;
+	vec2 a = turn * q, b = turn * a, d = turn * b;
+	return mt2env_noise(a * 0.15 + 3.7) * 0.50 + mt2env_noise(b * 0.36 + 1.3) * 0.27 + mt2env_noise(d * 0.85 + 8.9) * 0.15 + mt2env_noise(q * 2.10 + 2.2) * 0.08;
+}
 void main()
 {
 	vec2 p = mapOrigin + uv / mapScale + driftNow, q = p / 150.0;
 	// From far above, single clouds are only dots. There the wide groups have the say.
-	float wide = mt2env_noise(q * 0.16 + 3.7) * 0.56 + mt2env_noise(q * 0.42 + 1.3) * 0.28 + mt2env_noise(q) * 0.16;
+	float wide = groups(q);
 	float there = mt2env_covered(mix(mt2env_heaps(p), wide, wideGroups), coverNow, 0.22);
 	vec2 edge = smoothstep(0.0, 0.05, min(uv, 1.0 - uv));
 	result = clamp((there - 0.32) * 1.47, 0.0, 1.0) * edge.x * edge.y;
@@ -133,12 +141,25 @@ float layerAt(vec3 p, float lod, bool fine)
 	float there = textureLod(map, (p.xz - mapOrigin) * mapScale, 0.0).r - cut;
 	if (there < 0.01) return 0.0;
 	vec3 q = vec3(p.x + driftNow.x, p.y * 1.25 - seconds * 0.7, p.z + driftNow.y);
-	float n = textureLod(noise, q / 240.0, lod).r;
-	// A flat base, and heaps that rise higher in the middle of a cloud.
-	float tall = there * (0.45 + 0.75 * textureLod(noise, vec3(q.x, 0.0, q.z) / 600.0, 0.0).r);
+	// From far above, the heaps of nearby clouds are small bumps that repeat. There larger heaps give the form, and those become their curls.
+	// Each pattern is read only where it counts, because this runs many times for each pixel.
+	vec2 near = fine || wideGroups < 1.0 ? textureLod(noise, q / 240.0, lod).rg : vec2(0.0);
+	float n = near.r, rise = wideGroups < 1.0 ? textureLod(noise, vec3(q.x, 0.0, q.z) / 600.0, 0.0).r : 0.0;
+	if (wideGroups > 0.0)
+	{
+		vec3 w = vec3(q.x * 0.8 - q.z * 0.6, q.y * 0.7, q.x * 0.6 + q.z * 0.8);
+		n = mix(n, textureLod(noise, w / 1370.0, max(lod - 2.5, 0.0)).r, wideGroups);
+		rise = mix(rise, textureLod(noise, vec3(w.x, 400.0, w.z) / 3100.0, 0.0).r, wideGroups);
+	}
+	// A flat base, and heaps that rise higher in the middle of a cloud. The large ones stay below the end of the layer, which would cut them flat.
+	float tall = there * mix(0.45 + 0.75 * rise, 0.12 + 0.74 * rise, wideGroups);
 	float form = there * smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(tall * 0.45, tall + 0.12, h));
 	float d = form * 1.55 - (1.0 - n) * 1.05;
-	if (fine && d > -0.10 && d < 0.60) d -= (1.0 - textureLod(noise, q / 60.0 + vec3(0.0, seconds * 0.004, 0.0), lod).g) * 0.34 * (1.0 - 0.6 * saturate(d));
+	if (fine && d > -0.10 && d < 0.60)
+	{
+		float curl = wideGroups < 1.0 ? mix(textureLod(noise, q / 60.0 + vec3(0.0, seconds * 0.004, 0.0), lod).g, near.g, wideGroups) : near.g;
+		d -= (1.0 - curl) * 0.34 * (1.0 - 0.6 * saturate(d));
+	}
 	return saturate(d * 5.0) * layerThick;
 }
 
@@ -173,9 +194,10 @@ void march(int which, float begin, float end, vec3 way, float jitter)
 	int count = int(stepCount);
 	float size = which < 0 ? layerHeight : bodyLook(which).x;
 	// Close steps nearby, wider ones far away.
-	float pace = max((end - begin) / float(count) * 0.62, size * 0.045 / dist);
+	float pace = max((end - begin) / float(count) * 0.62, (which < 0 ? 4.3 + 4.2 * wideGroups : size * 0.045) / dist);
 	float t = begin + pace * jitter;
-	float thick = density * (which < 0 ? 1.0 : 70.0 / max(size, 20.0));
+	// The large heaps of the view from far above are thinner, so that several steps make their surface.
+	float thick = density * (which < 0 ? 1.0 / (1.0 + 1.5 * wideGroups) : 70.0 / max(size, 20.0));
 	vec3 tone = which < 0 ? vec3(1.0) : bodyTone(which).rgb;
 	float strength = which < 0 ? layerFade : bodyLook(which).y, dark = which < 0 ? layerDark : bodyLook(which).z;
 	float spark = which < 0 ? flash * layerDark * 0.8 : bodyTone(which).w * 0.7;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.7
+
+### Changed
+
+- From far above, clouds stand in large, soft heaps. Before, they looked flat, some edges were straight and the surface repeated like tiles.
+
+### Fixed
+
+- Thin snow stays smooth at every zoom. 0.3.6 left some grain at medium distance.
+
 ## 0.3.6
 
 ### Fixed

@@ -83,8 +83,8 @@ vec2 mt2env_ring(vec2 p, float seconds)
 	float r = length(away), edge = r - age * 0.42;
 	return away / max(r, 0.001) * sin(edge * 55.0) * smoothstep(0.09, 0.0, abs(edge)) * (1.0 - age);
 }
-// How much of a pattern the picture can show. size: width of a pixel in cells of the pattern
-float mt2env_seen(float size) { return 1.0 - smoothstep(0.25, 0.65, size); }
+// How much of a pattern the picture can show. size: width of a pixel in cells of the pattern. A cell of fewer than three pixels looks like grain.
+float mt2env_seen(float size) { return 1.0 - smoothstep(0.12, 0.38, size); }
 void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	inout float specular, inout float roughness, inout float specRoughness)
 {
