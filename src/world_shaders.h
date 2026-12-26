@@ -83,6 +83,8 @@ vec2 mt2env_ring(vec2 p, float seconds)
 	float r = length(away), edge = r - age * 0.42;
 	return away / max(r, 0.001) * sin(edge * 55.0) * smoothstep(0.09, 0.0, abs(edge)) * (1.0 - age);
 }
+// How much of a pattern the picture can show. size: width of a pixel in cells of the pattern
+float mt2env_seen(float size) { return 1.0 - smoothstep(0.25, 0.65, size); }
 void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 	inout float specular, inout float roughness, inout float specRoughness)
 {
@@ -110,10 +112,14 @@ void mt2env_surface(inout vec3 color, inout vec3 N, inout vec3 directionalColor,
 #ifndef MT2ENV_LIQUID
 	float white = 0.0;
 #ifndef MT2ENV_BODY
+	// The derivatives stand outside of the condition, because neighboring pixels need them too.
+	float pixel = max(length(dFdx(worldPosition.xz)), length(dFdy(worldPosition.xz)));
 	if (snow > 0.01)
 	{
-		float patches = mt2env_noise(worldPosition.xz * 0.9) * 0.6 + mt2env_noise(worldPosition.xz * 0.17) * 0.4;
-		white = smoothstep(1.0 - snow, 1.35 - snow, patches * 0.55 + 0.45) * smoothstep(0.35, 0.75, up) * min(snow * 1.6, 0.90);
+		// From far above, a patch is smaller than a pixel and would show as grain. There the ground gets the mean of the patches.
+		float small = mt2env_seen(pixel * 0.9), large = mt2env_seen(pixel * 0.17), soft = (2.0 - small - large) * 0.04;
+		float patches = mix(0.5, mt2env_noise(worldPosition.xz * 0.9), small) * 0.6 + mix(0.5, mt2env_noise(worldPosition.xz * 0.17), large) * 0.4;
+		white = smoothstep(1.0 - snow - soft, 1.35 - snow + soft, patches * 0.55 + 0.45) * smoothstep(0.35, 0.75, up) * min(snow * 1.6, 0.90);
 	}
 #endif
 	wet *= 1.0 - white;

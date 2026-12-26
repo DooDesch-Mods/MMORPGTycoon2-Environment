@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6
+
+### Fixed
+
+- Thin snow no longer turns the land grainy when you zoom out. This also showed in clear weather while the snow melted.
+
 ## 0.3.5
 
 ### Added
