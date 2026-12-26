@@ -333,7 +333,9 @@ private:
         put(4, s.sun[0], s.sun[1], s.sun[2], s.flash);
         put(5, s.sun_color.r, s.sun_color.g, s.sun_color.b, level.steps);
         put(6, s.top.r, s.top.g, s.top.b, s.flash_place); put(7, s.base.r, s.base.g, s.base.b, 0); put(8, s.haze.r, s.haze.g, s.haze.b, 0);
-        put(9, layer_base, layer_height, s.thick, s.dark);
+        // From far above, large heaps give the form, and those need more height than single clouds.
+        const float groups = smooth(1500, 4800, eye[1]);
+        put(9, layer_base, layer_height * (1 + 2.2f * groups), s.thick, s.dark);
 
         // Where the middle of the view crosses the layer, the clouds make room for the place that the player looks at.
         const float away = std::hypot(eye[0] - s.target[0], eye[1] - s.target[1], eye[2] - s.target[2]);
@@ -362,7 +364,7 @@ private:
         put(13, float(width), float(height), 1.f / float(width), 1.f / float(height));
         // Vapor right in front of the camera would only be a grey veil.
         const float veil = std::clamp(away * 0.45f, 12.f, 220.f);
-        put(14, veil * 0.35f, veil, smooth(1500, 5500, eye[1]), 0);
+        put(14, veil * 0.35f, veil, groups, 0);
 
         std::array<int, max_spots> order{};
         for (int i = 0; i < s.bodies; ++i) order[size_t(i)] = i;
